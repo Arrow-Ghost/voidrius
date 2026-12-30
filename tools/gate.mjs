@@ -1,0 +1,8 @@
+// Screenshots the frames right after a gate is taken, to confirm the view stays clear. usage: node tools/gate.mjs <outDir>
+import puppeteer from 'puppeteer-core'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path'; import { mkdirSync } from 'node:fs';
+const out = process.argv[2]; mkdirSync(out, { recursive: true });
+const br = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'], defaultViewport: { width: 960, height: 540 } });
+const pg = await br.newPage(), errs = []; pg.on('console', (m) => ['error', 'warn'].includes(m.type()) && errs.push(m.text().slice(0, 300))); pg.on('pageerror', (e) => errs.push(e.stack));
+await pg.goto(pathToFileURL(resolve('dist/index.html')).href + '#dev'); await pg.waitForFunction('window.vb'); await pg.evaluate(() => { window.requestAnimationFrame = () => 0; vb.act('set', ['quality', 'high']); });
+for (const s of [7, 11, 18]) { await pg.evaluate((s) => { vb.start(s); vb.sim.god = true; vb.bot = true; vb.skip(3); for (let i = 0; i < 10; i++) vb.advance(1 / 30); const g = vb.sim.got; for (let i = 0; i < 900 && vb.sim.got === g; i++) vb.advance(1 / 60); }, s); let n = 0; for (const f of [1, 4, 5, 8]) { n += f; await pg.evaluate((f) => { for (let i = 0; i < f; i++) vb.advance(1 / 60); }, f); await pg.screenshot({ path: `${out}/s${String(s).padStart(2, '0')}-${String(n).padStart(2, '0')}.png` }); } }
+console.log(errs.length ? errs.join('\n') : 'no console errors'); await br.close();

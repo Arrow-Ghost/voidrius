@@ -1,0 +1,19 @@
+{
+  "name": "voidbore",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "VOIDBORE: a 20-sector polygon-tube arcade shooter",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/simtest.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/oxanium": "6.0.1",
+    "esbuild": "0.28.2",
+    "puppeteer-core": "26.3.0"
+  }
+}

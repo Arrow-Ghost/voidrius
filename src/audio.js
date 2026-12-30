@@ -56,10 +56,17 @@ export class Audio {
   event(e) {
     if (!this.on || this.ctx.state !== 'running') return; const t = this.ctx.currentTime, T = this.tone.bind(this), N = this.noise.bind(this);
     switch (e.type) {
-      case 'fire': T('square', 1250, t, 0.09, 0.055, { to: 260, cut: 4200 }); T('sine', 420, t, 0.06, 0.08, { to: 120 }); break;
+      case 'fire': { const g = e.gun || 0, f = [900, 1150, 1050, 980, 1350][g], v = [0.05, 0.055, 0.06, 0.066, 0.045][g]; // each gun has its own weight
+        T('square', f, t, 0.09, v, { to: f * 0.2, cut: 4200 }); T('sine', 300 + g * 40, t, 0.07, 0.09, { to: 90 }); N(t, 0.025, 0.05 + g * 0.012, { f: 5200, type: 'highpass' }); if (g === 2 || g === 4) T('square', f * 1.5, t + 0.012, 0.07, v * 0.6, { to: f * 0.3, cut: 5000 }); if (g === 3) T('sawtooth', f * 0.5, t, 0.14, 0.05, { to: 110, cut: 2400 }); break; }
       case 'hit': case 'bosshit': N(t, 0.05, 0.16, { f: 4200 }); T('triangle', 700, t, 0.05, 0.09, { to: 400 }); break;
       case 'clang': N(t, 0.05, 0.08, { f: 6000 }); break;
-      case 'kill': if (e.quiet) break; N(t, 0.34, 0.42, { f: 1500, to: 130, type: 'lowpass', rev: 0.3 }); T('sawtooth', 240, t, 0.22, 0.14, { to: 42, cut: 1400 }); break;
+      case 'kill': { if (e.quiet) break; const far = Math.min(1, 30 / Math.max(30, e.e?.d || 30)), k = 0.45 + 0.55 * far; // crack, body, sub thump and falling metal
+        N(t, 0.05, 0.4 * k, { f: 3800, type: 'highpass' }); N(t, 0.42, 0.5 * k, { f: 1700, to: 90, type: 'lowpass', rev: 0.35 }); T('sine', 130, t, 0.32, 0.5 * k, { to: 34 }); T('sawtooth', 260, t, 0.2, 0.11 * k, { to: 44, cut: 1500 }); for (let i = 0; i < 3; i++) { const q = 1400 + Math.random() * 2600; T('triangle', q, t + 0.07 + i * 0.055 + Math.random() * 0.03, 0.16, 0.03 * k, { to: q * 0.82, rev: 0.6 }); } break; }
+      case 'tell': T('sawtooth', 620, t, 0.16, 0.05, { to: 1240, cut: 3600, q: 4 }); break;
+      case 'rush': N(t, 0.5, 0.16, { f: 700, to: 3600, q: 1.6 }); T('sawtooth', 130, t, 0.42, 0.10, { to: 330, cut: 1500, q: 3 }); break;
+      case 'ambush': N(t, 0.24, 0.3, { f: 2600, to: 300, type: 'lowpass', rev: 0.4 }); T('square', 190, t, 0.22, 0.09, { to: 520, cut: 2200 }); break;
+      case 'behind': for (let i = 0; i < 3; i++) T('square', 880, t + i * 0.13, 0.08, 0.075, { to: 860, cut: 3000 }); N(t + 0.1, 0.9, 0.22, { f: 300, to: 2400, q: 1.2 }); break;
+      case 'lvlost': [0, -4, -9].forEach((n, i) => T('sawtooth', 440 * 2 ** (n / 12), t + i * 0.09, 0.2, 0.09, { cut: 1700, rev: 0.4 })); break;
       case 'ring': { const r = hz((this.m?.root || 45) + 24); [0, 4, 7, 12, 16].forEach((n, i) => T('triangle', r * 2 ** ((n + (e.n - 1) * 2) / 12), t + i * 0.045, 0.42, 0.17, { rev: 0.7 })); N(t, 0.3, 0.1, { f: 5000, to: 11000 }); break; }
       case 'miss': T('triangle', 220, t, 0.25, 0.14, { to: 140 }); break;
       case 'eshoot': T('sawtooth', 520, t, 0.16, 0.07, { to: 150, cut: 2000 }); break;

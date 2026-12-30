@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-function part(g, { c = '#888', at = [0, 0, 0], rot = [0, 0, 0], s = 1 } = {}) {
+/** One coloured piece. m = material (0 bare metal, 1 painted armour, 2 living tissue), wag = how far it swings, ph = swing phase. */
+export function part(g, { c = '#888', at = [0, 0, 0], rot = [0, 0, 0], s = 1, m = 0, wag = 0, ph = 0 } = {}) {
   g = g.index ? g.toNonIndexed() : g.clone();
   for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
   const sc = Array.isArray(s) ? s : [s, s, s];
@@ -12,74 +13,20 @@ function part(g, { c = '#888', at = [0, 0, 0], rot = [0, 0, 0], s = 1 } = {}) {
   const n = g.attributes.position.count, col = new THREE.Color(c), a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) col.toArray(a, i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  // aux: material, swing, phase, and ambient occlusion from how far each surface faces away from the centre
+  const x = new Float32Array(n * 4), P = g.attributes.position, N = g.attributes.normal;
+  for (let i = 0; i < n; i++) { const px = P.getX(i), py = P.getY(i), pz = P.getZ(i), l = Math.hypot(px, py, pz) || 1, f = (px * N.getX(i) + py * N.getY(i) + pz * N.getZ(i)) / l; x.set([m, wag, ph, Math.min(1, 0.5 + 0.5 * Math.min(1, l * 0.9) * (0.55 + 0.45 * f) + 0.18 * f)], i * 4); }
+  g.setAttribute('aux', new THREE.BufferAttribute(x, 4));
   return g;
 }
-const join = (list) => mergeGeometries(list, false);
-const lathe = (pts, seg = 40) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), seg);
-const box = (x, y, z, r = 0.08) => new RoundedBoxGeometry(x, y, z, 2, Math.min(r, x / 2.1, y / 2.1, z / 2.1));
+export const join = (list) => mergeGeometries(list, false);
+export const lathe = (pts, seg = 40) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), seg);
+export const box = (x, y, z, r = 0.08) => new RoundedBoxGeometry(x, y, z, 2, Math.min(r, x / 2.1, y / 2.1, z / 2.1));
 /** Flat plate from an outline in the xz plane, bevelled. */
-function plate(pts, h, bevel = 0.05) {
+export function plate(pts, h, bevel = 0.05) {
   const sh = new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
-  const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 });
+  const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3 });
   g.translate(0, 0, -h / 2); g.rotateX(-Math.PI / 2); return g;
-}
-const D = '#16181f', G = '#59606e', W = '#d9dee8';
-
-function ufo(scale = 1) {
-  const hull = [part(lathe([[0, -0.42], [0.55, -0.40], [0.95, -0.20], [1.62, -0.03], [1.70, 0.03], [1.55, 0.10], [0.92, 0.26], [0.70, 0.30], [0, 0.32]]), { c: '#8b93a3' }),
-    part(new THREE.TorusGeometry(1.62, 0.07, 10, 48), { c: D, rot: [Math.PI / 2, 0, 0] })];
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; hull.push(part(box(0.62, 0.05, 0.16, 0.02), { c: D, at: [Math.cos(a) * 1.18, 0.21, Math.sin(a) * 1.18], rot: [0, -a, -0.24] })); }
-  const glow = [part(new THREE.SphereGeometry(0.60, 24, 12, 0, 6.3, 0, 1.6), { at: [0, 0.27, 0], s: [1, 0.95, 1], c: '#777' }),
-    part(new THREE.TorusGeometry(0.72, 0.045, 8, 40), { at: [0, -0.36, 0], rot: [Math.PI / 2, 0, 0], c: '#fff' })];
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; glow.push(part(new THREE.SphereGeometry(0.095, 8, 6), { at: [Math.cos(a) * 1.38, -0.12, Math.sin(a) * 1.38], c: '#fff' })); }
-  const o = { hull: join(hull), glow: join(glow) }; if (scale !== 1) { o.hull.scale(scale, scale, scale); o.glow.scale(scale, scale, scale); } return o;
-}
-function cube() {
-  const hull = [], glow = [part(box(1.35, 1.35, 1.35, 0.1), { c: '#6a6a6a' })];
-  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) hull.push(part(box(0.86, 0.86, 0.86, 0.13), { c: (x * y * z > 0) ? '#6c7484' : '#3a404c', at: [x * 0.48, y * 0.48, z * 0.48] }));
-  for (const [a, b] of [[1, 2], [0, 2], [0, 1]]) for (const s of [-1, 1]) { const at = [0, 0, 0]; at[3 - a - b] = s * 0.93; hull.push(part(new THREE.CylinderGeometry(0.24, 0.28, 0.08, 6), { c: D, at, rot: a === 1 ? [0, 0, Math.PI / 2] : a === 0 && b === 2 ? [0, 0, 0] : [Math.PI / 2, 0, 0] })); }
-  return { hull: join(hull), glow: join(glow) };
-}
-function twister() {
-  const hull = [part(new THREE.OctahedronGeometry(0.42, 0), { c: G, s: [1, 1, 1.7] })], glow = [];
-  for (let k = 0; k < 3; k++) {
-    const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14, a = k * 2.0944 + t * 2.5; pts.push(new THREE.Vector3(Math.cos(a) * (0.25 + t * 0.95), Math.sin(a) * (0.25 + t * 0.95), 0.55 - t * 1.1)); }
-    const cv = new THREE.CatmullRomCurve3(pts);
-    hull.push(part(new THREE.TubeGeometry(cv, 22, 0.15, 6), { c: '#7d8698', s: [1, 1, 1] }));
-    glow.push(part(new THREE.TubeGeometry(cv, 22, 0.07, 5), { c: '#fff', s: [1.13, 1.13, 1] }));
-    glow.push(part(new THREE.SphereGeometry(0.17, 10, 8), { at: pts[14].toArray(), c: '#fff' }));
-  }
-  return { hull: join(hull), glow: join(glow) };
-}
-// Own voxel designs, mirrored left to right. o = hull, x = light
-const BUG = ['..o....', '...oo..', '.oooooo', 'ooxxooo', 'ooxxooo', 'ooooooo', '.o.oo.o', 'o..o...'];
-const QUEEN = ['o....o....', '.o..oo..oo', '..ooooooox', '.ooooooooo', 'ooxxxoooxx', 'ooxxxooxxx', 'oooooooooo', 'o.oooooooo', 'o.oo.oo.xx', '..o..o..oo', '.oo.oo....'];
-function voxels(rows, s, dep) {
-  const hull = [], glow = [], H = rows.length, Wd = rows[0].length, g = box(s * 0.96, s * 0.96, dep, s * 0.14);
-  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '.') return; for (const m of [-1, 1]) {
-    const at = [m * (Wd - x - 0.5) * s, (H / 2 - y - 0.5) * s, 0];
-    if (ch === 'x') glow.push(part(g, { at, c: '#fff', s: [1, 1, 1.12] })); else hull.push(part(g, { at, c: (x + y) % 3 ? '#737c8d' : '#444b58', s: [1, 1, 0.85 + ((x * 7 + y * 3) % 4) * 0.12] }));
-  } }));
-  return { hull: join(hull), glow: join(glow) };
-}
-function seeker() {
-  const hull = [part(new THREE.IcosahedronGeometry(0.62, 1), { c: '#3d4350' })], glow = [part(new THREE.TorusGeometry(0.72, 0.05, 8, 36), { c: '#fff' }), part(new THREE.SphereGeometry(0.26, 14, 10), { at: [0, 0, 0.52], c: '#fff' })];
-  const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0.7, 0.7, 0], [-0.7, 0.7, 0], [0.7, -0.7, 0], [-0.7, -0.7, 0]];
-  for (const d of dirs) hull.push(part(new THREE.ConeGeometry(0.13, 0.55, 6), { c: W, at: d.map((v) => v * 0.86), rot: [0, 0, Math.atan2(d[1], d[0]) - Math.PI / 2] }));
-  return { hull: join(hull), glow: join(glow) };
-}
-function core() {
-  const hull = [part(new THREE.TorusGeometry(1.75, 0.22, 10, 48), { c: G }), part(new THREE.TorusGeometry(2.25, 0.10, 8, 48), { c: D, rot: [0.5, 0, 0] })], glow = [part(new THREE.IcosahedronGeometry(1.0, 1), { c: '#fff' })];
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; hull.push(part(box(0.5, 0.34, 0.6, 0.06), { c: W, at: [Math.cos(a) * 1.8, Math.sin(a) * 1.8, 0], rot: [0, 0, a] })); }
-  glow.push(part(new THREE.TorusGeometry(1.45, 0.05, 8, 48), { c: '#fff' }));
-  return { hull: join(hull), glow: join(glow) };
-}
-function mothership() {
-  const u = ufo(1.95), hull = [u.hull], glow = [u.glow];
-  for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.283 + 0.5; hull.push(part(new THREE.CylinderGeometry(0.24, 0.42, 1.0, 8), { c: G, at: [Math.cos(a) * 1.7, -0.85, Math.sin(a) * 1.7] })); glow.push(part(new THREE.SphereGeometry(0.3, 12, 8), { c: '#fff', at: [Math.cos(a) * 1.7, -1.35, Math.sin(a) * 1.7] })); }
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; hull.push(part(new THREE.ConeGeometry(0.2, 0.9, 4), { c: W, at: [Math.cos(a) * 3.35, 0.05, Math.sin(a) * 3.35], rot: [0, -a, -Math.PI / 2] })); }
-  hull.push(part(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6), { c: W, at: [0, 2.1, 0] })); glow.push(part(new THREE.SphereGeometry(0.16, 10, 8), { c: '#fff', at: [0, 2.75, 0] }));
-  return { hull: join(hull), glow: join(glow) };
 }
 
 export function ship() {
@@ -97,7 +44,6 @@ export function ship() {
   return { hull: join(hull), glow: join(glow), glass };
 }
 
-export const buildEnemies = () => ({ ufo: ufo(), cube: cube(), twister: twister(), invader: voxels(BUG, 0.2, 0.5), seeker: seeker(), saucer: mothership(), mother: voxels(QUEEN, 0.36, 1.1), core: core() });
 
 /** Rounded gate frame that stands on the wall, opening toward the ship. */
 export function gate() {
@@ -122,7 +68,11 @@ export function prop(kind) {
   else if (kind === 'pod') for (let i = 0; i < 5; i++) L.push(part(new THREE.SphereGeometry(0.28 + rnd(i) * 0.3, 14, 10), { c: i % 2 ? '#fbb' : '#fff', at: [(rnd(i + 2) - 0.5) * 1.7, 0.2, (rnd(i + 8) - 0.5) * 1.9], s: [1, 1.3, 1] }));
   else if (kind === 'coral') for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.2 + rnd(i) * 0.6; L.push(part(new THREE.CylinderGeometry(0.06, 0.13, 1.0, 7), { c: '#fdd', at: [Math.cos(a) * r, 0.4, Math.sin(a) * r], rot: [Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6] }), part(new THREE.SphereGeometry(0.13, 8, 6), { c: '#fff', at: [Math.cos(a) * (r + 0.28), 0.84, Math.sin(a) * (r + 0.28)] })); }
   else if (kind === 'shroom') for (let i = 0; i < 4; i++) { const x = (rnd(i) - 0.5) * 1.8, z = (rnd(i + 3) - 0.5) * 1.8, k = 0.6 + rnd(i + 6) * 0.6; L.push(part(new THREE.CylinderGeometry(0.08 * k, 0.14 * k, 0.8 * k, 8), { c: '#eed', at: [x, 0.38 * k, z] }), part(new THREE.SphereGeometry(0.42 * k, 18, 8, 0, 6.3, 0, 1.7), { c: '#fb8', at: [x, 0.72 * k, z], s: [1, 0.7, 1] })); }
-  else if (kind === 'lolly') for (let i = 0; i < 2; i++) { const x = i ? 0.5 : -0.4, z = i ? 0.4 : -0.5; L.push(part(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 8), { c: '#fff', at: [x, 0.4, z] }), part(new THREE.TorusGeometry(0.22, 0.13, 10, 24), { c: i ? '#9fd' : '#f9c', at: [x, 0.95, z] }), part(new THREE.SphereGeometry(0.2, 12, 8), { c: '#fff', at: [x, 0.95, z], s: [1, 1, 0.6] })); }
-  else return null;
+  if (kind === 'shroom') for (let i = 0; i < 11; i++) { // fern fronds around the caps
+    const a = i * 2.4 + rnd(i), r = 0.5 + rnd(i + 4) * 0.5, g = new THREE.PlaneGeometry(0.34, 1.5, 6, 10), P = g.attributes.position;
+    for (let k = 0; k < P.count; k++) { const t = P.getY(k) / 1.5 + 0.5, x = P.getX(k), lobe = 0.35 + 0.65 * Math.abs(Math.sin(t * 17)); P.setXYZ(k, x * (1 - t) ** 0.6 * lobe * 1.7, 0.1 + t * 0.95 - t * t * 0.55 + Math.abs(x) * 0.25, t * 1.25); } g.computeVertexNormals(); g.rotateY(a);
+    L.push(part(g, { c: i % 3 ? '#6fae4a' : '#a4d860', at: [Math.sin(a) * r * 0.3, 0, Math.cos(a) * r * 0.3], s: 0.8 + rnd(i + 9) * 0.35 })); }
+  if (kind === 'lolly') for (let i = 0; i < 2; i++) { const x = i ? 0.5 : -0.4, z = i ? 0.4 : -0.5; L.push(part(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 8), { c: '#fff', at: [x, 0.4, z] }), part(new THREE.TorusGeometry(0.22, 0.13, 10, 24), { c: i ? '#9fd' : '#f9c', at: [x, 0.95, z] }), part(new THREE.SphereGeometry(0.2, 12, 8), { c: '#fff', at: [x, 0.95, z], s: [1, 1, 0.6] })); }
+  if (!L.length) return null;
   return join(L);
 }

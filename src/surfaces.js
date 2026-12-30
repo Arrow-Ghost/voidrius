@@ -7,6 +7,7 @@ float h21(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); r
 vec2 h22(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q += dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
 float h31(vec3 p){ p = fract(p*.1031); p += dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return textureLod(uNoise,(i+f+.5)/48.,0.).r; }
+float ridged(vec3 p){ float v=0., a=.55, k=1.; for(int i=0;i<OCT;i++){ if(i>=gOct) break; float n=1.-abs(2.*n3(p)-1.); n*=n; v+=a*n*k; k=clamp(n*1.6,0.,1.); p=p*2.07+vec3(3.1,1.7,7.7); a*=.5; } return v; } // ridged fractal: sharp crests, detail gathers on the ridges
 float fbm(vec3 p){ float v=0., a=.5; for(int i=0;i<OCT;i++){ if(i>=gOct){ v+=a; break; } v+=a*n3(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=.5; } return v; }
 // voronoi that wraps around the tube every N cells: x = edge distance, y = centre distance, zw = cell id
 vec4 vor(vec2 x, float N){
@@ -33,7 +34,8 @@ S.push(`
 S.push(`
   vec3 q=p*.22; float w=n3(q*1.6); vec4 v=vor(vec2(a*14.+w*.6, s*.2+w), 14.); if(a*14.+w*.6>14.) v=vor(vec2(a*14.+w*.6-14., s*.2+w),14.);
   float n=fbm(p*.55); float crack=smoothstep(.10,.0,v.x-n*.035); float heat=.45+.55*sin(uTime*1.3+v.z*2.+v.w*5.+n*6.);
-  o.alb=uBase*(.4+1.5*n); o.rough=.75-.3*n; o.h=n*.7+smoothstep(0.,.3,v.x)*.6;
+  float rg=ridged(p*.30); float ash=smoothstep(.35,.62,rg+n*.25); // splat glassy basalt and grey ash by height
+  o.alb=mix(uBase*(.5+1.2*n),vec3(.115,.10,.098)*(.7+.6*n),ash); o.rough=mix(.34,.88,ash); o.h=n*.4+rg*1.3+smoothstep(0.,.3,v.x)*.6;
   vec3 lava=mix(uAcc*vec3(1.,.35,.15),uSec,crack*crack*heat); o.emi=lava*crack*(.55+1.5*heat*crack)+uAcc*.035*smoothstep(.30,0.,v.x);`);
 // 3 Circuit Board: truchet copper traces with moving signals
 S.push(`
@@ -47,7 +49,8 @@ S.push(`
 S.push(`
   float n=fbm(p*.3), m=1.-abs(2.*fbm(p*.42+7.)-1.); float ck=smoothstep(.955,1.,m); vec4 v=vor(vec2(a*10.,s*.13+n*.4),10.);
   float ed=smoothstep(.05,0.,v.x);
-  o.alb=mix(uSec*.45,uBase,n*1.2)+ck*.22+ed*.12; o.rough=.05+.25*n*n; o.h=n*1.1-ed*.3; o.metal=0.;
+  float rg=ridged(p*.26+2.), snow=smoothstep(.42,.66,rg); o.alb=mix(mix(uSec*.45,uBase,n*1.2)+ck*.22+ed*.12,vec3(.74,.82,.88),snow*.55); o.rough=mix(.05+.25*n*n,.7,snow); o.h=n*.7+rg*.9-ed*.3; // clear ice, packed snow on the ridges
+  o.metal=0.;
   o.emi=uSec*(.16+.30*pow(1.-n,3.))+uAcc*ck*.14+uAcc*step(.9975,h21(floor(vec2(a*220.,s*3.4))))*2.*(.5+.5*sin(uTime*5.+s*9.+a*90.));`);
 // 5 Crimson Hive: breathing hex cells
 S.push(`
@@ -109,7 +112,8 @@ S.push(`
 // 14 Dune Sea
 S.push(`
   float n=fbm(p*.10); float rp=sin(s*1.3+n*22.+sin(a*18.85)*1.2); float rp2=sin(s*4.1+n*50.); float g=h21(floor(vec2(a*900.,s*14.)));
-  o.alb=mix(uSec*1.1,uBase,.45+.35*rp*.6+.35*n)*(.88+.16*g); o.rough=.85; o.h=rp*.34+rp2*.05+n*2.; o.emi=o.alb*.10+uAcc*step(.9972,g)*1.5*(.5+.5*sin(uTime*3.+s));`);
+  float rg=ridged(p*.11+4.), rock=smoothstep(.46,.60,rg); float st=.5+.5*sin(p.x*1.7+p.y*1.7+n*9.+s*.15); // wind-cut sandstone breaks through the sand
+  vec3 sand=mix(uSec*1.1,uBase,.45+.35*rp*.6+.35*n)*(.88+.16*g), stone=mix(uSec*.55,uSec*1.25,st); o.alb=mix(sand,stone,rock); o.rough=mix(.85,.62,rock); o.h=mix(rp*.34+rp2*.05,st*.22+ridged(p*.5)*.5,rock)+n*1.2+rg*1.6; o.emi=o.alb*.10+uAcc*step(.9972,g)*1.5*(.5+.5*sin(uTime*3.+s));`);
 // 15 Datastream: falling 3x5 glyph columns
 S.push(`
   float N=uSides*7.; vec2 x=vec2(a*N,s*.55); float col=floor(x.x); float sp=2.+6.*h11(col+3.); float row=floor(x.y); vec2 f=vec2(fract(x.x)*5.-1.,fract(x.y)*7.-1.); vec2 k=floor(f);

@@ -6,7 +6,7 @@
   "description": "VOIDBORE: a 20-sector polygon-tube arcade shooter",
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node tools/simtest.mjs"
+    "test": "node tools/rules.mjs && node tools/simtest.mjs"
   },
   "dependencies": {
     "three": "0.188.0"

@@ -1,5 +1,6 @@
 // DOM overlay: HUD, menus, sector map. The canvas underneath never stops rendering.
-import { THEMES, RINGS_PER_SECTOR } from './themes.js';
+import { THEMES } from './themes.js';
+import { GUNS, MAX_GUN } from './sim.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -19,14 +20,14 @@ export class UI {
     root.innerHTML = `
     <div id="hud" hidden>
       <div class="tl"><span class="lab">Sector</span><b id="h-sec">01</b><span id="h-name"></span></div>
-      <div class="mid"><div id="h-rings" role="img" aria-label="Gates collected"></div><div id="h-boss" hidden><span></span><i></i></div></div>
+      <div class="mid"><div id="h-rings" role="img" aria-label="Gun power"></div><div id="h-gun"><b></b><span></span></div><div id="h-boss" hidden><span></span><i></i></div></div>
       <div class="tr"><span class="lab">Score</span><b id="h-score">0</b><span id="h-mult"></span></div>
       <div id="h-shield"></div><div id="h-fps" hidden></div>
       <button id="h-pause" aria-label="Pause">II</button>
     </div>
     <div id="banner" aria-live="polite"></div><div id="toast" aria-live="polite"></div><div id="screen"></div>`;
     this.hud = $('#hud'); this.screen = $('#screen'); this.banner = $('#banner'); this.toastE = $('#toast');
-    $('#h-rings').innerHTML = '<i></i>'.repeat(RINGS_PER_SECTOR); $('#h-pause').onclick = () => act('pause');
+    $('#h-rings').innerHTML = '<i><u></u></i>'.repeat(MAX_GUN); this.fills = [...document.querySelectorAll('#h-rings u')]; $('#h-pause').onclick = () => act('pause');
   }
   palette(t) { const s = document.documentElement.style; s.setProperty('--acc', t.accent); s.setProperty('--ring', t.ring); s.setProperty('--foe', t.enemy); s.setProperty('--fog', t.fog); }
 
@@ -57,12 +58,12 @@ export class UI {
     const slide = (k, label) => { const r = el('label', 'row', `<span>${label}</span>`), i = el('input'); i.type = 'range'; i.min = 0; i.max = 1; i.step = 0.05; i.value = s[k]; i.oninput = () => this.act('set', [k, +i.value]); r.append(i); f.append(r); };
     const onoff = [[true, 'On'], [false, 'Off']];
     pick('quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], 'Auto adjusts resolution to hold 60 fps'); pick('mode', 'Damage', [['pilot', 'Pilot'], ['classic', 'Classic']], 'Pilot starts with a shield. Classic is one hit.');
-    slide('music', 'Music'); slide('sfx', 'Effects'); pick('auto', 'Auto-fire', onoff); pick('shake', 'Camera shake', onoff); pick('flash', 'Bright flashes', onoff); pick('fps', 'Show frame rate', onoff); pick('open', 'Open every sector', onoff, 'Skips unlocking'); S.append(f);
+    slide('music', 'Music'); slide('sfx', 'Effects'); pick('autofire', 'Auto-fire', onoff); pick('shake', 'Camera shake', onoff); pick('flash', 'Bright flashes', onoff); pick('fps', 'Show frame rate', onoff); pick('open', 'Open every sector', onoff, 'Skips unlocking'); S.append(f);
   }
   help(S) {
     this.head(S, 'How to fly'); S.append(el('div', 'how', `
-      <dl><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd>. On a phone, hold either side of the screen.</dd><dt>Fire</dt><dd>Hold <kbd>Space</kbd>. Auto-fire is in Settings.</dd><dt>Pause</dt><dd><kbd>Esc</kbd></dd><dt>Two pilots</dt><dd>Pilot 1 uses <kbd>A</kbd> <kbd>D</kbd> and <kbd>W</kbd>. Pilot 2 uses <kbd>&larr;</kbd> <kbd>&rarr;</kbd> and <kbd>&uarr;</kbd>.</dd><dt>Gamepad</dt><dd>Stick or D-pad, any face button to fire.</dd></dl>
-      <dl><dt>Gates</dt><dd>Fly through five to clear the sector. Miss one and another comes.</dd><dt>Score</dt><dd>Later sectors pay more, and every sector passed adds 0.1 to your multiplier.</dd><dt>Bosses</dt><dd>Sectors 5, 10, 15 and 20. Destroying one earns a shield. You can slip past the first three by taking the gates.</dd><dt>Force walls</dt><dd>They cannot be shot. Find the gap.</dd></dl>`));
+      <dl><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd>. On a phone, hold either side of the screen.</dd><dt>Fire</dt><dd>Automatic. To fire by hand, turn off Auto-fire in Settings and hold <kbd>Space</kbd>.</dd><dt>Pause</dt><dd><kbd>Esc</kbd></dd><dt>Two pilots</dt><dd>Pilot 1 uses <kbd>A</kbd> <kbd>D</kbd> and <kbd>W</kbd>. Pilot 2 uses <kbd>&larr;</kbd> <kbd>&rarr;</kbd> and <kbd>&uarr;</kbd>.</dd><dt>Gamepad</dt><dd>Stick or D-pad, any face button to fire.</dd></dl>
+      <dl><dt>Gates</dt><dd>One passes every ten seconds. Each of the first four upgrades your gun, and the fifth ends the sector.</dd><dt>Gun power</dt><dd>The bar at the top drains. When a segment runs out you lose a gun level, so a missed gate costs you. A hit costs the whole gun.</dd><dt>Score</dt><dd>Later sectors pay more, and every sector passed adds 0.1 to your multiplier.</dd><dt>Bosses</dt><dd>Sectors 5, 10, 15 and 20. Destroying one earns a shield. You can slip past the first three by taking the gates.</dd><dt>Force walls</dt><dd>They cannot be shot. Find the gap.</dd></dl>`));
   }
   pause(S) { S.append(el('h2', '', 'Paused'), this.list(this.btn('Resume', 'resume', null, { first: 1 }), this.btn('Restart sector', 'retry'), this.btn('Settings', 'settings', 'pause'), this.btn('Quit to title', 'title'))); }
   tally(d) { return `<p class="sum"><span>${fmt(d.score)}</span> points, ${d.passed} ${d.passed === 1 ? 'sector' : 'sectors'} passed, &times;${d.mult.toFixed(1)}</p><p class="final">${fmt(d.final)}</p>${d.record ? '<p class="rec">New best</p>' : ''}`; }
@@ -70,13 +71,16 @@ export class UI {
   won(S, d) { S.append(el('h2', '', 'You made it through the hole'), el('div', '', this.tally(d)), this.list(this.btn('Keep going, endless', 'onward', null, { first: 1 }), this.btn('Quit to title', 'title'))); }
 
   say(big, small, ms = 2200) { this.banner.innerHTML = ''; this.banner.append(el('strong', '', big)); if (small) this.banner.append(el('span', '', small)); this.banner.className = ''; void this.banner.offsetWidth; this.banner.className = 'on'; clearTimeout(this.bt); this.bt = setTimeout(() => (this.banner.className = ''), ms); }
-  toast(t) { this.toastE.textContent = t; this.toastE.className = ''; void this.toastE.offsetWidth; this.toastE.className = 'on'; }
+  toast(t, bad) { this.toastE.textContent = t; this.toastE.style.color = bad ? 'color-mix(in srgb, var(--foe) 45%, #fff)' : ''; this.toastE.className = ''; void this.toastE.offsetWidth; this.toastE.className = 'on'; }
   set(id, v, f) { if (this.last[id] !== v) { this.last[id] = v; f(v); } }
   update(sim) {
     const s = this.set.bind(this);
     s('sec', sim.sector, (v) => { $('#h-sec').textContent = pad(v); $('#h-name').textContent = sim.theme.name; }); s('score', sim.score, (v) => ($('#h-score').textContent = fmt(v))); s('mult', sim.multiplier.toFixed(1), (v) => ($('#h-mult').textContent = `×${v}`));
-    const core = sim.theme.boss === 'core'; s('got', core ? -1 : sim.got, (v) => { $('#h-rings').hidden = v < 0; document.querySelectorAll('#h-rings i').forEach((e, i) => e.classList.toggle('on', i < v)); });
-    const B = sim.boss, hp = B && !B.dead ? Math.ceil(sim.bossHp() * 200) / 2 : -1; s('boss', hp, (v) => { $('#h-boss').hidden = v < 0; if (v >= 0) { $('#h-boss i').style.transform = `scaleX(${v / 100})`; $('#h-boss span').textContent = { saucer: 'Mothership', mother: 'Hive Queen', twins: 'The Twins', core: 'Event Horizon' }[B.kind]; } });
+    const core = sim.theme.boss === 'core', g = sim.gun;
+    this.fills.forEach((e, i) => { const f = Math.max(0, Math.min(1, sim.power - i)); e.style.transform = `scaleX(${f.toFixed(3)})`; });
+    s('low', g > 0 && sim.power - (g - 1) < 0.25, (v) => $('#h-rings').classList.toggle('low', v));
+    s('gun', g + (core ? 'c' : ''), () => { $('#h-gun b').textContent = `LV ${g}`; $('#h-gun span').textContent = g === MAX_GUN && !core ? `${GUNS[g].name}. Next gate ends the sector` : GUNS[g].name; });
+    const B = sim.boss, hp = B && !B.dead ? Math.ceil(sim.bossHp() * 200) / 2 : -1; s('boss', hp, (v) => { $('#h-boss').hidden = v < 0; if (v >= 0) { $('#h-boss i').style.transform = `scaleX(${v / 100})`; $('#h-boss span').textContent = { saucer: 'Dreadnought', mother: 'Hive Queen', twins: 'The Twins', core: 'Event Horizon' }[B.kind]; } });
     s('sh', sim.players.map((p) => (p.alive ? p.shield : 'x')).join(), () => { $('#h-shield').innerHTML = sim.players.map((p, i) => `<div>${sim.players.length > 1 ? `<span>P${i + 1}</span>` : ''}${p.alive ? '<i class="on"></i>'.repeat(p.shield) + '<i></i>'.repeat(3 - p.shield) : (sim.players.length > 1 ? '<span>Out until next sector</span>' : '')}</div>`).join(''); });
   }
   fps(v) { const e = $('#h-fps'); e.hidden = v === null; if (v !== null) e.textContent = v; }

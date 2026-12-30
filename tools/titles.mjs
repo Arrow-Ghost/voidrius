@@ -1,0 +1,8 @@
+// Quick pictures of the title screen on several screen sizes. usage: node tools/titles.mjs <outDir>
+import puppeteer from 'puppeteer-core'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path'; import { mkdirSync } from 'node:fs';
+const out = process.argv[2] || 'shots/titles'; mkdirSync(out, { recursive: true }); const br = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }); let bad = 0;
+for (const [n, w, h, m] of [['desktop', 1280, 720, 0], ['wide', 1920, 900, 0], ['square', 945, 975, 0], ['phone', 360, 640, 1], ['sideways', 740, 360, 1], ['tablet', 820, 1180, 1]]) {
+  const pg = await br.newPage(); await pg.setViewport({ width: w, height: h, isMobile: !!m, hasTouch: !!m }); await pg.goto(pathToFileURL(resolve('dist/index.html')).href + '#dev'); await pg.waitForFunction('window.vb'); await new Promise((r) => setTimeout(r, 1700)); await pg.screenshot({ path: `${out}/${n}.png` });
+  const o = await pg.evaluate(() => { const R = (q) => document.querySelector(q).getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, t = R('h1'), P = [['title', t], ['menu', R('.title .menu')], ['card', R('.card')], ['dial', R('.dial')]], bad = []; P.forEach(([a, x], i) => { if (x.left < 0 || x.right > innerWidth + 1 || x.top < 0 || x.bottom > innerHeight) bad.push(a + ' off screen'); P.slice(i + 1).forEach(([b, y]) => hit(x, y) && bad.push(a + ' over ' + b)); }); return bad; }); if (o.length) bad++; console.log(n, o.length ? 'FAIL ' + o.join(', ') : 'ok'); await pg.close();
+}
+await br.close(); process.exitCode = bad ? 1 : 0;

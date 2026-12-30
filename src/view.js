@@ -192,6 +192,8 @@ export class View {
     for (const [k, p] of sim.players.entries()) { const u = this.ships[k].userData, r = wallRadius(p.th, shape.sides, Math.max(shape.round, 0.45)) - HOVER; u.rad = u.rad === undefined ? r : damp(u.rad, r, 7, dt); }
     // Ride the camera up and down with the ship, which keeps it level on screen while it slides sideways.
     const drop = solo ? clamp(this.ships[0].userData.rad * Math.cos(wrap(p0.th - this.camTh)) - (APOTHEM - HOVER), -3, 3.6) : 0;
+    // The title screen lifts the picture so the ship clears the sector dial; it settles back at launch.
+    const lift = damp(this.liftNow || 0, this.lift || 0, 5, real); this.liftNow = lift; if (lift > 0.001) this.cam.setViewOffset(this.w, this.h, 0, lift * this.h, this.w, this.h); else if (this.cam.view?.enabled) this.cam.clearViewOffset();
     const asp = this.cam.aspect, cr = solo ? 3.1 + drop : 0, ca = this.camTh; this.trauma = Math.max(0, this.trauma - real * 1.5); const sh = this.trauma * this.trauma * this.shakeOn * 0.55;
     const nx = Math.sin(t * 71) * sh, ny = Math.sin(t * 83 + 2) * sh, tall = clamp((1.25 - asp) / 0.75, 0, 1), back = lerp(solo ? 11.2 : 13, 17, tall) - this.warpK * 1.6; // narrow screens step back to see the same width
     this.cam.position.set(Math.cos(ca) * cr + nx, Math.sin(ca) * cr + ny, back); this.cam.up.set(-Math.cos(ca) + Math.sin(t * 57) * sh * 0.08, -Math.sin(ca), 0);

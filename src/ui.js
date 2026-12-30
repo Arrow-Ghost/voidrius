@@ -39,12 +39,23 @@ export class UI {
   list(...b) { const n = el('nav', 'menu'); n.append(...b.filter(Boolean)); return n; }
 
   title(S, d) {
-    const L = el('div', 'left'); L.append(el('h1', '', 'VOID<br>RIUS'), this.list(
-      this.btn('Launch', 'start', d.resume, { first: 1, sub: d.resume > 1 ? `Sector ${pad(d.resume)}, ${THEMES[d.resume - 1].name}` : `Sector 01, ${THEMES[0].name}` }), this.btn('Sector map', 'sectors', null, { sub: `${d.unlocked} of 20 open` }),
-      d.touch ? null : this.btn('Two pilots', 'coop', null, { sub: 'Same keyboard' }), this.btn('Endless', 'endless', null, { off: !d.won, sub: d.won ? 'The loop, faster each time' : 'Clear sector 20 to open' }), this.btn('Records', 'records'), this.btn('Settings', 'settings'), this.btn('How to fly', 'help')));
-    S.append(L, el('p', 'foot', `<span id="demo"></span>${d.best ? `<span>Best ${fmt(d.best)}</span>` : ''}`));
+    this.d = d; let n = 0; const word = (w) => [...w].map((c) => `<span style="--i:${n};--z:${(1 + ((n++ * 5) % 4) * 0.55).toFixed(2)}">${c}</span>`).join('');
+    const L = el('div', 'left'); L.append(el('h1', this.seen ? '' : 'in', `<span class="sr">Voidrius</span><span aria-hidden="true">${word('VOIDRIUS')}</span>`)); this.seen = true;
+    const go = this.btn('Launch', 'launch', null, { first: 1, sub: ' ' }); go.classList.add('go'); const m = this.list(go, this.btn('Sector map', 'sectors'), d.touch ? null : this.btn('Two pilots', 'coop'), this.btn('Endless', 'endless', null, { off: !d.won }), this.btn('Records', 'records'), this.btn('Settings', 'settings'), this.btn('How to fly', 'help')); if (!d.won) m.querySelector(':disabled').title = 'Clear sector 20 to open'; L.append(m);
+    const C = el('section', 'card', '<p class="n"></p><h2></h2><p class="a"></p><p class="s"></p>'); C.setAttribute('aria-live', 'polite');
+    const D = el('div', 'dial', THEMES.map((t, k) => `<i class="${k < d.unlocked ? '' : 'shut'}${t.boss ? ' boss' : ''}" style="--c:${t.accent}"><b>${pad(k + 1)}</b></i>`).join('')); Object.assign(D, { tabIndex: 0 }); for (const [k, v] of [['role', 'slider'], ['aria-label', 'Preview a sector'], ['aria-valuemin', 1], ['aria-valuemax', 20]]) D.setAttribute(k, v);
+    const at = (e) => { const cells = [...D.children]; let k = cells.findIndex((c) => e.clientX < c.getBoundingClientRect().right); if (k < 0) k = 19; if (k + 1 !== this.sel) this.act('pick', k + 1); };
+    D.onpointerdown = (e) => { D.setPointerCapture(e.pointerId); at(e); }; D.onpointermove = (e) => { if (D.hasPointerCapture(e.pointerId)) at(e); };
+    S.append(L, C, D, el('p', 'fly', `<span>${d.touch ? 'Hold a side to fly' : 'Move the mouse to fly'}</span>${d.best ? `<span>Best ${fmt(d.best)}</span>` : ''}`)); this.demo(d.sel);
   }
-  demo(sector) { const e = $('#demo'); if (e) e.textContent = `Autopilot: sector ${pad(sector)}, ${THEMES[sector - 1].name}`; }
+  /** Points the title screen at a sector: dial, card and what Launch will start. */
+  demo(sector) {
+    this.sel = sector; if (this.cur !== 'title') return; const S = this.screen, t = THEMES[sector - 1], open = sector <= this.d.unlocked, D = S.querySelector('.dial'); if (!D) return;
+    [...D.children].forEach((c, i) => c.classList.toggle('on', i === sector - 1)); D.setAttribute('aria-valuenow', sector); D.setAttribute('aria-valuetext', `${sector}, ${t.name}`);
+    const C = S.querySelector('.card'); C.querySelector('.n').textContent = `Sector ${pad(sector)}${t.boss ? ', boss' : ''}`; C.querySelector('h2').textContent = t.name; C.querySelector('.a').textContent = t.about; C.querySelector('.s').textContent = open ? '' : `Locked. Clear sector ${pad(sector - 1)} to open it.`; C.classList.remove('sw'); void C.offsetWidth; C.classList.add('sw');
+    const to = open ? sector : this.d.resume; S.querySelector('.go small').textContent = `${pad(to)} ${THEMES[to - 1].name}`; this.palette(t);
+  }
+  flying(on) { const e = this.screen.querySelector('.fly span'); if (e && this.wasFly !== on) { this.wasFly = on; e.textContent = on ? 'You have the controls' : this.d.touch ? 'Hold a side to fly' : 'Move the mouse to fly'; e.classList.toggle('on', on); } }
   head(S, title, back = 'title') { const h = el('header', '', `<h2>${title}</h2>`); const b = el('button', 'back', 'Back'); b.onclick = () => this.act(back); h.append(b); S.append(h); }
   sectors(S, d) {
     this.head(S, 'Sector map'); const g = el('div', 'grid');
@@ -86,6 +97,7 @@ export class UI {
   }
   fps(v) { const e = $('#h-fps'); e.hidden = v === null; if (v !== null) e.textContent = v; }
   move(code) {
+    if (this.cur === 'title' && (code === 'ArrowLeft' || code === 'ArrowRight')) { const n = this.sel + (code === 'ArrowRight' ? 1 : -1); if (n >= 1 && n <= 20) this.act('pick', n); return true; }
     const it = [...this.screen.querySelectorAll('button:not(:disabled),input')]; if (!it.length) return false; const i = it.indexOf(document.activeElement); if (document.activeElement?.type === 'range' && (code === 'ArrowLeft' || code === 'ArrowRight')) return false;
     const cols = this.cur === 'sectors' && i > 0 ? getComputedStyle(this.screen.querySelector('.grid')).gridTemplateColumns.split(' ').length : 1; const horiz = ['sectors', 'settings'].includes(this.cur); let n = i;
     if (code === 'ArrowDown') n = i + cols; else if (code === 'ArrowUp') n = i - cols; else if (horiz && code === 'ArrowRight') n = i + 1; else if (horiz && code === 'ArrowLeft') n = i - 1; else return false;

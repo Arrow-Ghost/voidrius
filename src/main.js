@@ -18,15 +18,31 @@ const startPR = () => { if (MOBILE && set.quality !== 'auto') return view.setPR(
 const floorPR = () => (MOBILE ? Math.min(0.85, devicePixelRatio || 1) : 0.52);
 try { view = new View(canvas, quality()); } catch (e) { document.getElementById('ui').innerHTML = '<div id="fail"><h2>No WebGL 2 here</h2><p>Voidrius needs a browser with WebGL 2 and hardware acceleration turned on.</p></div>'; throw e; }
 const audio = new Audio(), input = new Input(canvas);
-let sim, mode = 'title', run = null, slow = 1, back = 'title', demoLeft = 0;
+let sim, mode = 'title', run = null, slow = 1, back = 'title';
 const unlocked = () => (set.open ? 20 : save.unlocked);
 
 const applySettings = () => { view.shakeOn = set.shake ? 1 : 0; view.flashOn = set.flash ? 1 : 0; audio.music = set.music; audio.sfx = set.sfx; audio.volumes(); if (!set.fps) ui.fps(null); };
 const enter = (sector) => { const t = THEMES[(sector - 1) % 20]; audio.theme(t.music); ui.palette(t); view.prewarm((sector % 20) + 1); };
 
-function demo(sector = 1 + Math.floor(Math.random() * 20)) { sim = new Sim({ sector, god: true, endless: true }); demoLeft = 1; mode = 'title'; drain(); }
-function title() { ui.show('title', { touch: MOBILE, resume: Math.min(save.resume, unlocked()), unlocked: unlocked(), won: save.won || set.open, best: save.scores[0]?.score }); audio.muffle(false); slow = 1; if (mode !== 'title') demo(); ui.demo(sim.level); }
-function start(sector, kind = 'campaign') { run = { from: sector, kind }; sim = new Sim({ sector, players: kind === 'coop' ? 2 : 1, shields: set.mode === 'classic' ? 0 : 1, endless: kind === 'endless' }); mode = 'play'; slow = 1; view.ents.clear(); audio.start(); audio.muffle(false); audio.event({ type: 'go' }); fill(); keepAwake(true); ui.show(null); ui.last = {}; drain(); }
+// The title screen is a live, unbeatable flight. The autopilot flies until the player takes over.
+function demo(sector) { sim = new Sim({ sector, god: true, endless: true }); sim.clear = () => {}; sim.players[0].inv = 0; mode = 'title'; drain(); }
+let wanted = 0;
+/** Warps the title flight to another sector once its shaders are ready. Quick scrubbing only loads the last stop. */
+function pick(n) {
+  wanted = n; ui.demo(n); audio.event({ type: 'ui' }); clearTimeout(pick.t);
+  pick.t = setTimeout(() => { if (mode !== 'title' || n !== wanted || (sim.sector === n && sim.state === 'play')) return; view.prewarm(n).finally(() => { if (mode !== 'title' || n !== wanted) return; sim.enemies = []; sim.shots = []; sim.walls = []; sim.beams = []; sim.rings = []; sim.boss = null; sim.queue = []; sim.sector = n - 1; sim.state = 'warp'; sim.stateT = 0.3; sim.emit('warp', { to: n }); }); }, 160);
+}
+// Hands on the title flight: the mouse steers by how far it sits from the middle, a finger by the side it holds, or A and D.
+const hand = { x: 0, t: -9, down: false };
+addEventListener('pointermove', (e) => { const n = (e.clientX / innerWidth) * 2 - 1, r = document.documentElement.style; r.setProperty('--mx', n.toFixed(3)); r.setProperty('--my', ((e.clientY / innerHeight) * 2 - 1).toFixed(3)); if (mode !== 'title' || (e.pointerType !== 'mouse' && !hand.down) || e.target.closest?.('button, .dial, h1')) return; hand.x = e.pointerType === 'mouse' ? Math.sign(n) * Math.min(1, Math.max(0, Math.abs(n) - 0.08) * 1.7) : Math.sign(n); hand.t = performance.now() / 1000; });
+addEventListener('pointerdown', (e) => { if (mode !== 'title' || e.pointerType === 'mouse' || e.target.closest?.('button, .dial')) return; hand.down = true; hand.x = e.clientX < innerWidth / 2 ? -1 : 1; hand.t = performance.now() / 1000; });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { hand.down = false; });
+function titleInput() {
+  const k = input.k, key = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0), now = performance.now() / 1000; if (key) { hand.x = key; hand.t = now; } else if (hand.keyed) hand.x = 0; hand.keyed = !!key; if (hand.down) hand.t = now;
+  view.lift = innerWidth < innerHeight ? 0.15 : 0.12; const mine = ui.cur === 'title' && now - hand.t < 2.2; ui.flying(mine); return [mine ? { x: hand.x, fire: true } : autopilot(sim)];
+}
+function title() { ui.show('title', { touch: MOBILE, resume: Math.min(save.resume, unlocked()), unlocked: unlocked(), won: save.won || set.open, best: save.scores[0]?.score, sel: mode === 'title' && sim ? wanted || sim.level : Math.min(save.resume, unlocked()) }); audio.muffle(false); slow = 1; if (mode !== 'title') { wanted = Math.min(save.resume, unlocked()); demo(wanted); } }
+function start(sector, kind = 'campaign') { run = { from: sector, kind }; sim = new Sim({ sector, players: kind === 'coop' ? 2 : 1, shields: set.mode === 'classic' ? 0 : 1, endless: kind === 'endless' }); mode = 'play'; slow = 1; view.lift = 0; view.ents.clear(); audio.start(); audio.muffle(false); audio.event({ type: 'go' }); fill(); keepAwake(true); ui.show(null); ui.last = {}; drain(); }
 function finish(name) {
   const d = { score: sim.score, passed: sim.passed, mult: sim.multiplier, final: sim.finalScore, level: sim.level, record: sim.finalScore > (save.scores[0]?.score || 0), why: { wall: 'Hit a force wall', beam: 'Caught in the beam', shot: 'Shot down', ufo: 'A wasp got through', cube: 'Rammed', twister: 'Cut down in the spiral', invader: 'A mantis got you', seeker: 'A lancer found you' }[sim.cause] || 'Ship lost' };
   if (d.final > 0) { save.scores.push({ score: d.final, mode: run.kind, from: run.from, to: sim.sector, at: Date.now() }); save.scores.sort((a, b) => b.score - a.score); save.scores.length = Math.min(10, save.scores.length); } store.set('save', save); mode = name; keepAwake(false); ui.show(name, d); audio.muffle(name === 'over');
@@ -38,9 +54,9 @@ const buzz = (p) => { if (MOBILE && set.buzz) try { navigator.vibrate?.(p); } ca
 const fill = () => { if (MOBILE && set.full && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); };
 
 const act = (a, x) => {
-  if (a !== 'set') { audio.start(); audio.event({ type: 'ui' }); }
+  if (a !== 'set' && a !== 'pick') { audio.start(); audio.event({ type: 'ui' }); }
   switch (a) {
-    case 'start': start(x); break; case 'coop': start(Math.min(save.resume, unlocked()), 'coop'); break; case 'endless': start(1, 'endless'); break;
+    case 'start': start(x); break; case 'pick': pick(x); break; case 'launch': start(wanted && wanted <= unlocked() ? wanted : Math.min(save.resume, unlocked())); view.warpK = 1; break; case 'coop': start(Math.min(save.resume, unlocked()), 'coop'); break; case 'endless': start(1, 'endless'); break;
     case 'retry': start(run.kind === 'endless' ? sim.sector : sim.level, run.kind); break;
     case 'onward': run.kind = 'endless'; sim.endless = true; sim.state = 'warp'; sim.stateT = 0; sim.emit('warp', { to: sim.sector + 1 }); mode = 'play'; ui.show(null); break;
     case 'title': title(); break; case 'pause': if (mode === 'play') { mode = 'pause'; ui.show('pause'); audio.muffle(true); } else if (mode === 'pause') ui.show('pause'); break; case 'resume': mode = 'play'; ui.show(null); audio.muffle(false); break;
@@ -52,12 +68,13 @@ const act = (a, x) => {
 const ui = new UI(document.getElementById('ui'), act);
 input.menu = (code, ev) => {
   if (code === 'Escape' || code === 'KeyP') { if (mode === 'play') act('pause'); else if (ui.cur === 'pause') act('resume'); else if (ui.cur === 'settings') act(back); else if (code === 'Escape' && ui.cur !== 'title') act('title'); return; }
-  if (!ui.cur) return; if (ui.move(code)) ev?.preventDefault(); else if ((code === 'Space' || (!ev && code === 'Enter')) && document.activeElement?.tagName === 'BUTTON') { ev?.preventDefault(); document.activeElement.click(); }
+  if (!ui.cur) return; if (ui.cur === 'title' && (code === 'Enter' || code === 'Space') && document.activeElement?.tagName !== 'BUTTON') { ev?.preventDefault(); act('launch'); return; }
+  if (ui.move(code)) ev?.preventDefault(); else if ((code === 'Space' || (!ev && code === 'Enter')) && document.activeElement?.tagName === 'BUTTON') { ev?.preventDefault(); document.activeElement.click(); }
 };
 addEventListener('resize', () => { view.resize(); if (perf.f.length < 1e4 && MOBILE) startPR(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play' && !DEV) act('pause'); audio.suspend(); awake = null; } else { audio.resume(); if (mode === 'play') keepAwake(true); } });
 canvas.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') document.body.classList.add('touch'); });
 canvas.addEventListener('webglcontextlost', () => { if (mode === 'play') mode = 'pause'; audio.suspend(); const f = document.createElement('div'); f.id = 'fail'; f.innerHTML = '<h2>The graphics driver reset</h2><p>Your sector is saved. Reload to carry on, and try a lower graphics setting if it happens again.</p><button class="back">Reload</button>'; f.querySelector('button').onclick = () => location.reload(); document.body.append(f); });
-audio.onBeat = () => { view.beat = 1; };
+audio.onBeat = () => { view.beat = 1; if (mode === 'title') { const r = document.documentElement.style; r.setProperty('--beat', 1); setTimeout(() => r.setProperty('--beat', 0), 110); } };
 
 // Runs later only if the same run is still on the same sector. Waits out a pause.
 function later(ms, f) { const s = sim, n = sim.sector, go = () => { if (sim !== s || sim.sector !== n) return; if (mode === 'pause') setTimeout(go, 200); else f(); }; setTimeout(go, ms); }
@@ -66,7 +83,7 @@ function drain() {
   const live = mode !== 'title';
   for (const e of sim.events) {
     view.event(e, sim); if (live) audio.event(e);
-    if (e.type === 'sector') { enter(e.sector); if (!live) { ui.demo(sim.level); continue; } if (run.kind !== 'endless' || e.sector <= 20) { save.unlocked = Math.max(save.unlocked, sim.level); save.resume = sim.level; store.set('save', save); } ui.say(sim.theme.name, sim.theme.boss === 'core' ? 'The gates will not open here' : e.sector === run.from && sim.passed === 0 ? MOBILE ? 'Hold the left or right side to steer' : 'Five gates to the exit' : `Sector ${e.sector}`); }
+    if (e.type === 'sector') { enter(e.sector); if (!live) continue; if (run.kind !== 'endless' || e.sector <= 20) { save.unlocked = Math.max(save.unlocked, sim.level); save.resume = sim.level; store.set('save', save); } ui.say(sim.theme.name, sim.theme.boss === 'core' ? 'The gates will not open here' : e.sector === run.from && sim.passed === 0 ? MOBILE ? 'Hold the left or right side to steer' : 'Five gates to the exit' : `Sector ${e.sector}`); }
     if (!live) continue;
     if (e.type === 'boss') later(2100, () => mode === 'play' && ui.say({ saucer: 'Dreadnought', mother: 'Hive Queen', twins: 'The Twins', core: 'Event Horizon' }[e.kind], e.kind === 'core' ? 'Destroy every anchor' : 'Shoot it down, or take the gates'));
     if (e.type === 'ring') ui.toast(e.exit ? 'Sector clear' : `LV ${e.n > 4 ? 4 : e.n}`); if (e.type === 'lvlost') ui.toast('LV lost', true); if (e.type === 'shield') ui.toast('Shield lost', true); if (e.type === 'behind') ui.toast('Behind you', true); if (e.type === 'gainshield' || e.type === 'bossdead') ui.toast('Shield up'); if (e.type === 'bossphase') ui.say('Second ring', 'They turn the other way now', 1800); if (e.type === 'death') { slow = 0.25; buzz([60, 40, 160]); } if (e.type === 'shield') buzz(90); if (e.type === 'ring') buzz(18);
@@ -88,11 +105,10 @@ function govern(dt) {
 let prev = performance.now();
 function advance(real) {
   slow = mode === 'play' && sim.state === 'over' ? Math.min(1, slow + real * 0.35) : 1; const dt = Math.min(real, 0.05) * slow, moving = mode !== 'pause';
-  if (moving) { const n = Math.max(1, Math.ceil(dt / (1 / 90))), inp = mode === 'title' ? [autopilot(sim)] : DEV && window.vb.bot ? sim.players.map((_, i) => autopilot(sim, i)) : input.read(sim.players.length, set.autofire); for (let i = 0; i < n; i++) sim.step(dt / n, inp); drain(); }
-  if (mode === 'title' && sim.state === 'warp') { ui.palette(THEMES[sim.sector % 20]); }
+  if (moving) { const n = Math.max(1, Math.ceil(dt / (1 / 90))), inp = mode === 'title' ? titleInput() : DEV && window.vb.bot ? sim.players.map((_, i) => autopilot(sim, i)) : input.read(sim.players.length, set.autofire); for (let i = 0; i < n; i++) sim.step(dt / n, inp); drain(); }
   if (mode === 'play') ui.update(sim); audio.intensity = sim.boss && !sim.boss.dead ? 1 : sim.gun / 5; view.frame(sim, moving ? dt : 0, real);
 }
 function loop(now) { requestAnimationFrame(loop); const real = Math.min(0.1, (now - prev) / 1000); if (real <= 0) return; prev = now; input.pollMenu(); advance(real); govern(real); }
 
-startPR(); applySettings(); demo(DEV ? 1 : undefined); title(); if (DEV) window.vb = { get sim() { return sim; }, get mode() { return mode; }, view, act, start, set, save, perf, audio, advance, skip(secs, stop) { for (let t = 0; t < secs && !(stop && stop(sim)); t += 1 / 60) { sim.step(1 / 60, sim.players.map((_, i) => autopilot(sim, i))); drain(); } }, bot: false, THEMES };
+startPR(); applySettings(); wanted = Math.min(save.resume, unlocked()); demo(wanted); title(); if (DEV) window.vb = { get sim() { return sim; }, get mode() { return mode; }, view, act, start, set, save, perf, audio, advance, skip(secs, stop) { for (let t = 0; t < secs && !(stop && stop(sim)); t += 1 / 60) { sim.step(1 / 60, sim.players.map((_, i) => autopilot(sim, i))); drain(); } }, bot: false, THEMES };
 requestAnimationFrame(loop);

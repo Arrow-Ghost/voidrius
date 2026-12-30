@@ -12,7 +12,7 @@ Play: run `npm install` and `npm run build`, then open `dist/index.html` in a br
 | Two pilots, first | A D | W or Space |
 | Two pilots, second | left/right arrows | up arrow or Enter |
 | Gamepad | stick or D-pad | any face button |
-| Touch | hold either side of the screen | automatic |
+| Phone or tablet | hold either side of the screen | automatic |
 
 Esc pauses.
 
@@ -32,6 +32,8 @@ Esc pauses.
     npm run build                                  # writes dist/index.html
     npm test                                       # gun and gate rules, then a bot plays every sector
     node tools/flow.mjs shots/flow                 # real key presses through every screen, in Chrome
+    node tools/devices.mjs shots/dev               # six phone and tablet sizes
+    node tools/turn.mjs                            # how smoothly the ship turns
     sh tools/look.sh shots/look high 1-10 11-20    # screenshots of all sectors
     node tools/fps.mjs auto 1920x1080 2,18,20      # real frame rate
 

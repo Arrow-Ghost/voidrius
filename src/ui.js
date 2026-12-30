@@ -20,7 +20,7 @@ export class UI {
     root.innerHTML = `
     <div id="hud" hidden>
       <div class="tl"><span class="lab">Sector</span><b id="h-sec">01</b><span id="h-name"></span></div>
-      <div class="mid"><div id="h-rings" role="img" aria-label="Gun power"></div><div id="h-gun"><b></b><span></span></div><div id="h-boss" hidden><span></span><i></i></div></div>
+      <div class="mid"><div id="h-rings" role="img" aria-label="Gun power"></div><div id="h-boss" hidden><span></span><i></i></div></div>
       <div class="tr"><span class="lab">Score</span><b id="h-score">0</b><span id="h-mult"></span></div>
       <div id="h-shield"></div><div id="h-fps" hidden></div>
       <button id="h-pause" aria-label="Pause">II</button>
@@ -41,7 +41,7 @@ export class UI {
   title(S, d) {
     const L = el('div', 'left'); L.append(el('h1', '', 'VOID<br>BORE'), this.list(
       this.btn('Launch', 'start', d.resume, { first: 1, sub: d.resume > 1 ? `Sector ${pad(d.resume)}, ${THEMES[d.resume - 1].name}` : 'Sector 01, First Light' }), this.btn('Sector map', 'sectors', null, { sub: `${d.unlocked} of 20 open` }),
-      this.btn('Two pilots', 'coop', null, { sub: 'Same keyboard' }), this.btn('Endless', 'endless', null, { off: !d.won, sub: d.won ? 'The loop, faster each time' : 'Clear sector 20 to open' }), this.btn('Records', 'records'), this.btn('Settings', 'settings'), this.btn('How to fly', 'help')));
+      d.touch ? null : this.btn('Two pilots', 'coop', null, { sub: 'Same keyboard' }), this.btn('Endless', 'endless', null, { off: !d.won, sub: d.won ? 'The loop, faster each time' : 'Clear sector 20 to open' }), this.btn('Records', 'records'), this.btn('Settings', 'settings'), this.btn('How to fly', 'help')));
     S.append(L, el('p', 'foot', `<span id="demo"></span>${d.best ? `<span>Best ${fmt(d.best)}</span>` : ''}`));
   }
   demo(sector) { const e = $('#demo'); if (e) e.textContent = `Autopilot: sector ${pad(sector)}, ${THEMES[sector - 1].name}`; }
@@ -58,11 +58,12 @@ export class UI {
     const slide = (k, label) => { const r = el('label', 'row', `<span>${label}</span>`), i = el('input'); i.type = 'range'; i.min = 0; i.max = 1; i.step = 0.05; i.value = s[k]; i.oninput = () => this.act('set', [k, +i.value]); r.append(i); f.append(r); };
     const onoff = [[true, 'On'], [false, 'Off']];
     pick('quality', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], 'Auto adjusts resolution to hold 60 fps'); pick('mode', 'Damage', [['pilot', 'Pilot'], ['classic', 'Classic']], 'Pilot starts with a shield. Classic is one hit.');
-    slide('music', 'Music'); slide('sfx', 'Effects'); pick('autofire', 'Auto-fire', onoff); pick('shake', 'Camera shake', onoff); pick('flash', 'Bright flashes', onoff); pick('fps', 'Show frame rate', onoff); pick('open', 'Open every sector', onoff, 'Skips unlocking'); S.append(f);
+    slide('music', 'Music'); slide('sfx', 'Effects'); pick('autofire', 'Auto-fire', onoff); if (d.touch) { pick('buzz', 'Vibration', onoff); if (d.full) pick('full', 'Full screen', onoff); } pick('shake', 'Camera shake', onoff); pick('flash', 'Bright flashes', onoff); pick('fps', 'Show frame rate', onoff); pick('open', 'Open every sector', onoff, 'Skips unlocking'); S.append(f);
   }
-  help(S) {
+  help(S, d) {
+    const keys = d.touch ? '<dt>Steer</dt><dd>Hold the left or right side of the screen.</dd><dt>Fire</dt><dd>Automatic.</dd><dt>Pause</dt><dd>The button at the top right.</dd>' : null;
     this.head(S, 'How to fly'); S.append(el('div', 'how', `
-      <dl><dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd>. On a phone, hold either side of the screen.</dd><dt>Fire</dt><dd>Automatic. To fire by hand, turn off Auto-fire in Settings and hold <kbd>Space</kbd>.</dd><dt>Pause</dt><dd><kbd>Esc</kbd></dd><dt>Two pilots</dt><dd>Pilot 1 uses <kbd>A</kbd> <kbd>D</kbd> and <kbd>W</kbd>. Pilot 2 uses <kbd>&larr;</kbd> <kbd>&rarr;</kbd> and <kbd>&uarr;</kbd>.</dd><dt>Gamepad</dt><dd>Stick or D-pad, any face button to fire.</dd></dl>
+      <dl>${keys || `<dt>Steer</dt><dd><kbd>A</kbd> <kbd>D</kbd> or <kbd>&larr;</kbd> <kbd>&rarr;</kbd>. On a phone, hold either side of the screen.</dd><dt>Fire</dt><dd>Automatic. To fire by hand, turn off Auto-fire in Settings and hold <kbd>Space</kbd>.</dd><dt>Pause</dt><dd><kbd>Esc</kbd></dd><dt>Two pilots</dt><dd>Pilot 1 uses <kbd>A</kbd> <kbd>D</kbd> and <kbd>W</kbd>. Pilot 2 uses <kbd>&larr;</kbd> <kbd>&rarr;</kbd> and <kbd>&uarr;</kbd>.</dd><dt>Gamepad</dt><dd>Stick or D-pad, any face button to fire.</dd>`}</dl>
       <dl><dt>Gates</dt><dd>One passes every ten seconds. Each of the first four upgrades your gun, and the fifth ends the sector.</dd><dt>Gun power</dt><dd>The bar at the top drains. When a segment runs out you lose a gun level, so a missed gate costs you. A hit costs the whole gun.</dd><dt>Score</dt><dd>Later sectors pay more, and every sector passed adds 0.1 to your multiplier.</dd><dt>Bosses</dt><dd>Sectors 5, 10, 15 and 20. Destroying one earns a shield. You can slip past the first three by taking the gates.</dd><dt>Force walls</dt><dd>They cannot be shot. Find the gap.</dd></dl>`));
   }
   pause(S) { S.append(el('h2', '', 'Paused'), this.list(this.btn('Resume', 'resume', null, { first: 1 }), this.btn('Restart sector', 'retry'), this.btn('Settings', 'settings', 'pause'), this.btn('Quit to title', 'title'))); }
@@ -76,10 +77,10 @@ export class UI {
   update(sim) {
     const s = this.set.bind(this);
     s('sec', sim.sector, (v) => { $('#h-sec').textContent = pad(v); $('#h-name').textContent = sim.theme.name; }); s('score', sim.score, (v) => ($('#h-score').textContent = fmt(v))); s('mult', sim.multiplier.toFixed(1), (v) => ($('#h-mult').textContent = `×${v}`));
-    const core = sim.theme.boss === 'core', g = sim.gun;
+    const g = sim.gun;
     this.fills.forEach((e, i) => { const f = Math.max(0, Math.min(1, sim.power - i)); e.style.transform = `scaleX(${f.toFixed(3)})`; });
     s('low', g > 0 && sim.power - (g - 1) < 0.25, (v) => $('#h-rings').classList.toggle('low', v));
-    s('gun', g + (core ? 'c' : ''), () => { $('#h-gun b').textContent = `LV ${g}`; $('#h-gun span').textContent = g === MAX_GUN && !core ? `${GUNS[g].name}. Next gate ends the sector` : GUNS[g].name; });
+    s('gun', g, () => $('#h-rings').setAttribute('aria-label', `Gun level ${g}, ${GUNS[g].name}`));
     const B = sim.boss, hp = B && !B.dead ? Math.ceil(sim.bossHp() * 200) / 2 : -1; s('boss', hp, (v) => { $('#h-boss').hidden = v < 0; if (v >= 0) { $('#h-boss i').style.transform = `scaleX(${v / 100})`; $('#h-boss span').textContent = { saucer: 'Dreadnought', mother: 'Hive Queen', twins: 'The Twins', core: 'Event Horizon' }[B.kind]; } });
     s('sh', sim.players.map((p) => (p.alive ? p.shield : 'x')).join(), () => { $('#h-shield').innerHTML = sim.players.map((p, i) => `<div>${sim.players.length > 1 ? `<span>P${i + 1}</span>` : ''}${p.alive ? '<i class="on"></i>'.repeat(p.shield) + '<i></i>'.repeat(3 - p.shield) : (sim.players.length > 1 ? '<span>Out until next sector</span>' : '')}</div>`).join(''); });
   }

@@ -30,7 +30,7 @@ export class View {
     this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(74, 1, 0.3, 420);
     this.scene.fog = new THREE.FogExp2(0, 0.01);
-    this.q = { ...QUALITY[quality] }; this.t = 0; this.trauma = 0; this.shakeOn = 1; this.flashOn = 1; this.camTh = -Math.PI / 2; this.bend = new THREE.Vector2(); this.warpK = 0; this.beat = 0; this.blasts = []; this.ents = new Map(); this.envs = new Map(); this.level = 0; this.grey = 0; this.hurt = 0; this.flash = new THREE.Color(0, 0, 0); this.ringFx = [];
+    this.q = { ...QUALITY[quality] }; this.t = 0; this.trauma = 0; this.shakeOn = 1; this.flashOn = 1; this.camTh = -Math.PI / 2; this.camV = 0; this.bend = new THREE.Vector2(); this.warpK = 0; this.beat = 0; this.blasts = []; this.ents = new Map(); this.envs = new Map(); this.level = 0; this.grey = 0; this.hurt = 0; this.flash = new THREE.Color(0, 0, 0); this.ringFx = [];
     this.build(); this.post = new Post(this.r, this.scene, this.cam, this.q); this.pr = Math.min(this.q.pr, devicePixelRatio || 1);
     this.resize();
   }
@@ -186,19 +186,24 @@ export class View {
 
     // camera rides behind the ship and rolls with it; co-op keeps it level
     const solo = sim.players.length === 1, p0 = sim.players[0];
-    const want = solo ? p0.th : -Math.PI / 2; this.camTh += wrap(want - this.camTh) * (1 - Math.exp(-7.5 * dt));
-    const asp = this.cam.aspect, cr = solo ? 3.1 : 0, ca = this.camTh; this.trauma = Math.max(0, this.trauma - real * 1.5); const sh = this.trauma * this.trauma * this.shakeOn * 0.55;
-    const nx = Math.sin(t * 71) * sh, ny = Math.sin(t * 83 + 2) * sh, back = (asp < 1 ? 17 : solo ? 11.2 : 13) - this.warpK * 1.6;
+    // The camera swings after the ship on a critically damped spring, so turns start and stop gently.
+    const want = solo ? p0.th : -Math.PI / 2; for (let k = Math.max(1, Math.ceil(dt * 240)), h = dt / k, w = 21; k-- > 0;) { this.camV += (w * w * wrap(want - this.camTh) - 2 * w * this.camV) * h; this.camTh = wrap(this.camTh + this.camV * h); }
+    // Each ship glides on a rounded path instead of tracing every corner of the tube.
+    for (const [k, p] of sim.players.entries()) { const u = this.ships[k].userData, r = wallRadius(p.th, shape.sides, Math.max(shape.round, 0.45)) - HOVER; u.rad = u.rad === undefined ? r : damp(u.rad, r, 7, dt); }
+    // Ride the camera up and down with the ship, which keeps it level on screen while it slides sideways.
+    const drop = solo ? clamp(this.ships[0].userData.rad * Math.cos(wrap(p0.th - this.camTh)) - (APOTHEM - HOVER), -3, 3.6) : 0;
+    const asp = this.cam.aspect, cr = solo ? 3.1 + drop : 0, ca = this.camTh; this.trauma = Math.max(0, this.trauma - real * 1.5); const sh = this.trauma * this.trauma * this.shakeOn * 0.55;
+    const nx = Math.sin(t * 71) * sh, ny = Math.sin(t * 83 + 2) * sh, tall = clamp((1.25 - asp) / 0.75, 0, 1), back = lerp(solo ? 11.2 : 13, 17, tall) - this.warpK * 1.6; // narrow screens step back to see the same width
     this.cam.position.set(Math.cos(ca) * cr + nx, Math.sin(ca) * cr + ny, back); this.cam.up.set(-Math.cos(ca) + Math.sin(t * 57) * sh * 0.08, -Math.sin(ca), 0);
-    v.set(this.bend.x * 3000 + Math.cos(ca) * 1.2, this.bend.y * 3000 + Math.sin(ca) * 1.2, -60); this.cam.lookAt(v);
-    const fov = (asp < 1 ? 88 : 72) + this.warpK * 24; if (Math.abs(fov - this.cam.fov) > 0.01) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); } this.cam.updateMatrixWorld();
+    v.set(this.bend.x * 3000 + Math.cos(ca) * (1.2 + drop), this.bend.y * 3000 + Math.sin(ca) * (1.2 + drop), -60); this.cam.lookAt(v);
+    const fov = lerp(72, 88, tall) + this.warpK * 24; if (Math.abs(fov - this.cam.fov) > 0.01) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); } this.cam.updateMatrixWorld();
 
     // ships
     const LP = shared.uLP.value, LC = shared.uLC.value; let nl = 0; const L = (x, y, z, R, c, k) => { if (nl >= NL) return; LP[nl].set(x, y, z, R); LC[nl].set(c.r * k, c.g * k, c.b * k); nl++; };
     this.ships.forEach((g, i) => {
       const p = sim.players[i], u = shared.uShip.value[i]; g.visible = !!p && p.alive; u.set(p ? p.th : 0, 0, g.visible ? 1 : 0); if (!g.visible) return;
-      const U = g.userData, tr = rollAt(p.th, 0); U.roll += wrap(tr - U.roll) * (1 - Math.exp(-14 * dt)); U.bank = damp(U.bank, p.roll, 11, dt);
-      place(v, p.th, 0, HOVER + Math.sin(t * 2.6 + i) * 0.06); g.position.copy(v); g.position.z -= this.warpK * 3;
+      const U = g.userData, seg = TAU / shape.sides, lean = (Math.sin((p.th + Math.PI / 2) * shape.sides) * seg / TAU) * (1 - shape.round) * 0.45; U.roll = p.th - lean + Math.PI / 2; U.bank = damp(U.bank, p.roll, 8, dt); // leans toward each face without a jump at the corners
+      const rr = U.rad - Math.sin(t * 2.6 + i) * 0.06; v.set(Math.cos(p.th) * rr, Math.sin(p.th) * rr, 0); g.position.copy(v); g.position.z -= this.warpK * 3;
       g.quaternion.setFromAxisAngle(Z, U.roll).multiply(q2.setFromEuler(eu.set(0.03, -U.bank * 0.28, -U.bank * 0.55)));
       const blink = p.inv > 0 && Math.sin(p.inv * 34) > 0.35; U.hull.visible = U.glass.visible = !blink; U.glow.material.color.copy(this.colA).multiplyScalar(3.2); if (i) U.hull.material.color.set('#d08a5c');
       const su = U.sh.material.uniforms; su.uK.value = damp(su.uK.value, 0, 4, dt); su.uC.value.copy(this.colA).multiplyScalar(0.22 + 0.16 * p.shield + su.uK.value * 0.5); U.sh.visible = p.shield > 0 || su.uK.value > 0.05;

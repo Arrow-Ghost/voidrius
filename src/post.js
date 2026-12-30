@@ -18,7 +18,7 @@ const FINISH = {
     float r2 = dot(c,c); vec2 ca = c*r2*(.010*uCA+.05*uHurt+.03*uWarp); vec3 col;
     if (uWarp > .02) { col=vec3(0.); float j=h(gl_FragCoord.xy+fract(uT)); for(int i=0;i<7;i++){ float t=(float(i)+j)/7.*uWarp*.16; vec2 u=uv-c*t; col+=vec3(texture2D(tDiffuse,u-ca).r,texture2D(tDiffuse,u).g,texture2D(tDiffuse,u+ca).b); } col/=7.; }
     else col = vec3(texture2D(tDiffuse,uv-ca).r, texture2D(tDiffuse,uv).g, texture2D(tDiffuse,uv+ca).b);
-    col += texture2D(tLens, uv).rgb;
+    { vec2 e = 1.5/vec2(textureSize(tLens,0)); col += (texture2D(tLens,uv+e).rgb+texture2D(tLens,uv-e).rgb+texture2D(tLens,uv+vec2(e.x,-e.y)).rgb+texture2D(tLens,uv+vec2(-e.x,e.y)).rgb)*.25; } // even out the quarter-size samples
     col += uFlash; col += vec3(.9,.05,.08)*uHurt*smoothstep(.12,.62,r2*1.6)*1.4;
     col *= uExp*(1.-smoothstep(.16,.95,r2*1.5)*.62);
     float g = dot(col,vec3(.25,.65,.1)); col = mix(col, vec3(g)*vec3(.82,.88,1.05)*.75, uGrey);
@@ -35,7 +35,7 @@ const LENS = {
   varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uT,uAsp; uniform vec3 uSun,uStreak;
   float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   void main(){
-    float j=h(gl_FragCoord.xy); vec3 s=vec3(0.), g=vec3(0.); float w=1., ws=0.; vec2 dl=uSun.xy-vUv;
+    float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 s=vec3(0.), g=vec3(0.); float w=1., ws=0.; vec2 dl=uSun.xy-vUv;
     for(int i=0;i<N;i++){ float t=(float(i)+j)/float(N), o=t*t*.20;
       vec3 a=max(texture2D(tDiffuse,vec2(vUv.x-o,vUv.y)).rgb-2.4,0.), b=max(texture2D(tDiffuse,vec2(vUv.x+o,vUv.y)).rgb-2.4,0.); s+=min(a+b,vec3(5.))*(1.-t);
       g+=min(max(texture2D(tDiffuse,vUv+dl*t*.9).rgb-.55,0.),vec3(1.6))*w; ws+=w; w*=.90; }

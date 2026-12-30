@@ -65,7 +65,7 @@ export class Sim {
     this.level = ((sector - 1) % LAST) + 1;
     this.loop = Math.floor((sector - 1) / LAST);
     this.diff = clamp((this.level - 1) / (LAST - 1) + this.loop * 0.35, 0, 2);
-    this.heat = 0.82 * (1 - Math.exp(-(this.level - 1) / 8)) + this.loop * 0.25; // enemy aggression: climbs fast, then levels off
+    this.heat = 0.32 + 0.48 * (1 - Math.exp(-(this.level - 1) / 8)) + this.loop * 0.25; // enemy aggression: climbs fast, then levels off
     this.baseSpeed = sectorSpeed(sector);
     this.speed = this.baseSpeed;
     this.enemies = []; this.bullets = []; this.shots = []; this.rings = []; this.walls = []; this.beams = [];
@@ -104,14 +104,14 @@ export class Sim {
 
   wave() {
     const L = this.level, h = this.heat, th = this.target().th, dir = this.rng() < 0.5 ? -1 : 1;
-    const table = [['swarm', 5], ['ambush', 1.6 + h * 2], ['cubes', L >= 2 ? 3 : 0], ['behind', L >= 3 ? 1.5 + h : 0], ['invaders', L >= 4 ? 2.6 : 0], ['twister', L >= 6 ? 2.4 : 0], ['wall', L >= 7 ? 1.8 : 0], ['seekers', L >= 8 ? 2.2 : 0], ['cubeRing', L >= 11 ? 1.4 : 0], ['pincer', L >= 5 ? 1.8 : 0], ['helix', L >= 9 ? 2 : 0], ['phalanx', L >= 10 ? 1.8 : 0]].filter((x) => x[1] && x[0] !== this.prevWave);
+    const table = [['swarm', 5], ['ambush', 1.6 + h * 2], ['cubes', 3], ['behind', L >= 2 ? 1.5 + h : 0], ['invaders', L >= 3 ? 2.6 : 0], ['twister', L >= 4 ? 2.4 : 0], ['wall', L >= 6 ? 1.8 : 0], ['seekers', L >= 6 ? 2.2 : 0], ['cubeRing', L >= 11 ? 1.4 : 0], ['pincer', L >= 2 ? 1.8 : 0], ['helix', L >= 5 ? 2 : 0], ['phalanx', L >= 7 ? 1.8 : 0]].filter((x) => x[1] && x[0] !== this.prevWave);
     let sum = table.reduce((s, x) => s + x[1], 0) * this.rng(), name = table[0][0];
     for (const [n, w] of table) { sum -= w; if (sum <= 0) { name = n; break; } }
     if (this.time < 1 || !this.prevWave) name = 'swarm';
     this.prevWave = name;
     const rush = this.speed + 55 + h * 32;
     switch (name) {
-      case 'swarm': this.swarm(5 + Math.round(h * 6 + this.rng() * 2), th + this.rand(-2, 2), dir); break;
+      case 'swarm': this.swarm(7 + Math.round(h * 4 + this.rng() * 2), th + this.rand(-2, 2), dir); break;
       case 'helix': { const n = 4 + Math.round(h * 3); this.swarm(n, th + 1, 1); this.swarm(n, th - 1, -1); break; } // two chains crossing over
       case 'pincer': { // pairs charge down both sides of you, then one takes the middle
         for (let i = 0; i < 3; i++) this.queue.push({ at: this.time + i * 0.75, fn: () => { const c = this.target().th; for (const o of i === 2 ? [0] : [-0.62, 0.62]) { const e = this.add('ufo', c + o, 78, { mode: 'tell', tell: this.tellTime() + 0.2, t: 0, straight: i !== 2 }); this.emit('ambush', { th: e.th, d: e.d }); } } });
@@ -348,13 +348,13 @@ export class Sim {
       const bossy = this.boss && !this.boss.dead;
       const h = this.heat;
       if (!bossy && this.waveT <= 0) {
-        if (this.enemies.length > 9 + h * 13) this.waveT = 0.5; else { this.wave(); this.waveT = Math.max(1.3, this.rand(3.0, 3.8) - h * 1.5) * (1 - 0.05 * this.gun); }
+        if (this.enemies.length > 13 + h * 8) this.waveT = 0.5; else { this.wave(); this.waveT = Math.max(1.3, this.rand(2.6, 3.4) - h * 1.0) * (1 - 0.05 * this.gun); }
       }
       if (this.ringT <= 0) { this.addRing(); this.ringT += GATE_EVERY; }
       this.diveT -= dt; this.shotT -= dt; this.pillarT -= dt;
-      if (this.diveT <= 0) { this.dive(this.rng() < 0.6); if (this.rng() < h * 0.25) this.dive(false); this.diveT = this.rand(0.9, 1.5) * Math.max(0.7, 1.7 - h * 0.85); }
+      if (this.diveT <= 0) { this.dive(this.rng() < 0.6); if (this.rng() < h * 0.25) this.dive(false); this.diveT = this.rand(0.9, 1.5) * Math.max(0.7, 1.45 - h * 0.55); }
       if (this.shotT <= 0) {
-        const free = this.level >= 4 ? this.enemies.filter((e) => e.mode === 'orbit') : [];
+        const free = this.level >= 2 ? this.enemies.filter((e) => e.mode === 'orbit') : [];
         if (free.length) { const e = this.pick(free), aim = clamp(wrap(this.target().th - e.th), -0.7, 0.7) * 0.8; for (const o of this.level >= 13 ? [-0.3, 0, 0.3] : [0]) this.shoot(e.th, e.d - 1.5, aim + o, 0.5 + h * 0.2); this.emit('eshoot', { th: e.th, d: e.d }); }
         this.shotT = this.rand(2.0, 2.8) - Math.min(1, h) * 1.2;
       }
@@ -464,7 +464,7 @@ export class Sim {
     const p = this.nearest(e.th), a = wrap(p.th - e.th);
     if (e.mode === 'tell') {
       e.tell -= dt; if (!e.straight) e.th += clamp(a * 6, -1, 1) * (1.5 + h * 0.3) * dt; e.hit = Math.max(e.hit, 0.35);
-      if (e.tell <= 0) { e.mode = 'rush'; e.rv = this.speed + 70 + h * 22; e.trk = e.straight ? 0 : 0.3 + h * 0.18; this.emit('rush', { th: e.th, d: e.d }); }
+      if (e.tell <= 0) { e.mode = 'rush'; e.rv = this.speed + 84 + h * 6; e.trk = e.straight ? 0 : 0.3 + h * 0.18; this.emit('rush', { th: e.th, d: e.d }); }
       return -(24 + h * 14); // rears back before the charge
     }
     if (e.d > 26) e.th += clamp(a * 6, -1, 1) * e.trk * dt;

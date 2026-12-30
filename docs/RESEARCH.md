@@ -26,6 +26,6 @@ Observed on the live gx.games build and in public pages. No Operius code or asse
 
 Sources: https://mors-games.itch.io/operius, https://mors-games.itch.io/operius/comments, https://gx.games/games/8z54je/operius, https://store.steampowered.com/app/3281050/Operius_DX, https://steamcommunity.com/app/3281050/reviews/, https://www.retronews.com/operius-dx/
 
-# What Voidbore adds
+# What Voidrius adds
 
 Twenty distinct surfaces in place of colour skins, curved and twisting tubes, seekers, force walls, boss beams, two more bosses (sectors 15 and 20), shields, and an ending at sector 20.

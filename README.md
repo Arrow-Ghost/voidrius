@@ -1,8 +1,10 @@
-# Voidbore
+# Voidrius
 
-A 3D tunnel shooter in the style of Operius, with its own code, models, shaders and synthesised sound. Twenty sectors, each with its own procedural surface, then an endless loop.
+A 3D tunnel shooter in the style of Operius, with its own code, models, shaders and synthesised sound. Twenty sectors named after electronics and computer science ideas, each with its own procedural surface, then an endless loop.
 
-Play: run `npm install` and `npm run build`, then open `dist/index.html` in a browser with WebGL 2. The build is one file and works offline.
+Play it: https://voidrius.vercel.app
+
+Run it yourself: `npm install` and `npm run build`, then open `dist/index.html` in a browser with WebGL 2. The build is one file and works offline.
 
 ## Controls
 

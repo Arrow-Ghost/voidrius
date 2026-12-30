@@ -1,9 +1,9 @@
 {
-  "name": "voidbore",
+  "name": "voidrius",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "VOIDBORE: a 20-sector polygon-tube arcade shooter",
+  "description": "VOIDRIUS: a 20-sector polygon-tube arcade shooter",
   "scripts": {
     "build": "node tools/build.mjs",
     "test": "node tools/rules.mjs && node tools/simtest.mjs"

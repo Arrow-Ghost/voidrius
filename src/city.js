@@ -1,4 +1,4 @@
-// Low city on the walls of Sunset Drive. Placed on the GPU: the vertex shader bends every block along the tube,
+// Low city on the walls of Smart Grid (sector 7). Placed on the GPU: the vertex shader bends every block along the tube,
 // and the fragment shader draws a lit room behind each window (interior mapping).
 import * as THREE from 'three';
 import { GLSL_SPACE, APOTHEM } from './space.js';

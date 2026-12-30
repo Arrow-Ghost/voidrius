@@ -6,7 +6,7 @@ import { Input } from './input.js';
 import { UI } from './ui.js';
 
 const DEV = location.hash.startsWith('#dev');
-const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem('voidbore.' + k) || '{}') }; } catch { return d; } }, set(k, v) { try { localStorage.setItem('voidbore.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
+const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem('voidrius.' + k) || localStorage.getItem('voidbore.' + k) || '{}') /* the second key is from before the rename */ }; } catch { return d; } }, set(k, v) { try { localStorage.setItem('voidrius.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
 const save = store.get('save', { unlocked: 1, resume: 1, won: false, scores: [] });
 const set = store.get('settings', { quality: 'auto', mode: 'pilot', music: 0.6, sfx: 0.8, autofire: true, buzz: true, full: true, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, flash: !matchMedia('(prefers-reduced-motion: reduce)').matches, fps: false, open: false });
 
@@ -16,7 +16,7 @@ const MOBILE = matchMedia('(hover: none) and (pointer: coarse)').matches; if (MO
 // Phones have dense screens, so they render above one pixel per CSS pixel, within a fixed budget of pixels.
 const startPR = () => { if (MOBILE && set.quality !== 'auto') return view.setPR(Math.min(devicePixelRatio || 1, view.q.pr * 1.6)); if (set.quality !== 'auto' || !softGPU && !MOBILE) return; const want = Math.sqrt((MOBILE ? 0.9e6 : 1.2e6) / (innerWidth * innerHeight)); view.setPR(Math.min(devicePixelRatio || 1, MOBILE ? 2 : 1, Math.max(0.6, want))); };
 const floorPR = () => (MOBILE ? Math.min(0.85, devicePixelRatio || 1) : 0.52);
-try { view = new View(canvas, quality()); } catch (e) { document.getElementById('ui').innerHTML = '<div id="fail"><h2>No WebGL 2 here</h2><p>Voidbore needs a browser with WebGL 2 and hardware acceleration turned on.</p></div>'; throw e; }
+try { view = new View(canvas, quality()); } catch (e) { document.getElementById('ui').innerHTML = '<div id="fail"><h2>No WebGL 2 here</h2><p>Voidrius needs a browser with WebGL 2 and hardware acceleration turned on.</p></div>'; throw e; }
 const audio = new Audio(), input = new Input(canvas);
 let sim, mode = 'title', run = null, slow = 1, back = 'title', demoLeft = 0;
 const unlocked = () => (set.open ? 20 : save.unlocked);

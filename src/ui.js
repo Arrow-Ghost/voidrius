@@ -39,8 +39,8 @@ export class UI {
   list(...b) { const n = el('nav', 'menu'); n.append(...b.filter(Boolean)); return n; }
 
   title(S, d) {
-    const L = el('div', 'left'); L.append(el('h1', '', 'VOID<br>BORE'), this.list(
-      this.btn('Launch', 'start', d.resume, { first: 1, sub: d.resume > 1 ? `Sector ${pad(d.resume)}, ${THEMES[d.resume - 1].name}` : 'Sector 01, First Light' }), this.btn('Sector map', 'sectors', null, { sub: `${d.unlocked} of 20 open` }),
+    const L = el('div', 'left'); L.append(el('h1', '', 'VOID<br>RIUS'), this.list(
+      this.btn('Launch', 'start', d.resume, { first: 1, sub: d.resume > 1 ? `Sector ${pad(d.resume)}, ${THEMES[d.resume - 1].name}` : `Sector 01, ${THEMES[0].name}` }), this.btn('Sector map', 'sectors', null, { sub: `${d.unlocked} of 20 open` }),
       d.touch ? null : this.btn('Two pilots', 'coop', null, { sub: 'Same keyboard' }), this.btn('Endless', 'endless', null, { off: !d.won, sub: d.won ? 'The loop, faster each time' : 'Clear sector 20 to open' }), this.btn('Records', 'records'), this.btn('Settings', 'settings'), this.btn('How to fly', 'help')));
     S.append(L, el('p', 'foot', `<span id="demo"></span>${d.best ? `<span>Best ${fmt(d.best)}</span>` : ''}`));
   }

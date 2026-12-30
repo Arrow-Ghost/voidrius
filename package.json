@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "description": "VOIDRIUS: a 20-sector polygon-tube arcade shooter",
+  "homepage": "https://voidrius.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Arrow-Ghost/voidrius.git"
+  },
   "scripts": {
     "build": "node tools/build.mjs",
     "test": "node tools/rules.mjs && node tools/simtest.mjs"

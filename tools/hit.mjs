@@ -1,0 +1,8 @@
+// Pictures of enemies destroyed close to the ship, a few frames after the hit. usage: node tools/hit.mjs <out.png> [html]
+import puppeteer from 'puppeteer-core'; import { pathToFileURL } from 'node:url'; import { resolve } from 'node:path';
+const [out, file = 'dist/index.html'] = process.argv.slice(2);
+const br = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'], defaultViewport: { width: 960, height: 540 } });
+const pg = await br.newPage(), errs = []; pg.on('pageerror', (e) => errs.push(e.stack)); await pg.goto(pathToFileURL(resolve(file)).href + '#dev'); await pg.waitForFunction('window.vb');
+// The ship holds still, three enemies appear 20 units ahead and are destroyed at once.
+const bits = await pg.evaluate(() => { window.requestAnimationFrame = () => 0; vb.act('set', ['quality', 'high']); vb.start(1); const S = vb.sim; S.god = true; S.wave = () => {}; S.addPillar = () => {}; vb.bot = false; for (let i = 0; i < 40; i++) vb.advance(1 / 60); const th = S.players[0].th; for (const o of [-0.35, 0, 0.35]) { const e = S.add('ufo', th + o, 20, { mode: 'orbit', om: 0, hold: 20, life: 99 }); e.hp = 1; e.elite = false; e.age = 1; } vb.advance(1 / 60); for (const e of S.enemies) S.damage(e); S.enemies = []; for (let i = 0; i < 5; i++) vb.advance(1 / 60); document.getElementById('banner').style.display = 'none'; return vb.view.bits.length; });
+await pg.screenshot({ path: out }); console.log(file, 'armour pieces', bits, errs.join('\n') || 'no errors'); await br.close();

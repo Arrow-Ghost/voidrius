@@ -150,11 +150,13 @@ export class View {
   event(e, sim) {
     const P = new THREE.Vector3(), B = this.colE || new THREE.Color('#fff');
     switch (e.type) {
-      case 'kill': { place(P, e.e.th, e.e.d, HEIGHT[e.e.type]); const n = e.quiet ? 14 : 34; this.sparks.burst(P, B, n, 20, 0.17, 3, 14); this.sparks.burst(P, c1.set('#fff'), n >> 2, 10, 0.4, 3, 8, 0.25); this.light(P, B, 26, 13, 0.4); if (!e.quiet && e.e.d < 130) this.shatter(P, e.e.elite ? 12 : 7, 1); if (e.e.d < 90 && !e.quiet) { this.shake(0.10); this.wave(P, 0.35); } break; }
+      case 'kill': { place(P, e.e.th, e.e.d, HEIGHT[e.e.type]); const far = smooth(14, 75, e.e.d), k = 0.25 + 0.75 * far, n = Math.round((e.quiet ? 14 : 34) * k); // close to the ship everything shrinks, so it never hides what comes next
+        this.sparks.burst(P, B, n, 20 * (0.5 + 0.5 * far), 0.17 * (0.65 + 0.35 * far), 3, 14 * far); if (far > 0.4) this.sparks.burst(P, c1.set('#fff'), n >> 2, 10, 0.4 * far, 3, 8, 0.25); this.light(P, B, 26 * k, 13, 0.4);
+        if (!e.quiet && e.e.d < 130) this.shatter(P, Math.max(2, Math.round((e.e.elite ? 12 : 7) * k)), 0.5 + 0.5 * far, 0.3 + 0.7 * far); if (e.e.d < 90 && !e.quiet) { this.shake(0.06 * far); this.wave(P, 0.22 * far); } break; }
       case 'ambush': place(P, e.th, e.d, 0.4); this.sparks.burst(P, B, 34, 16, 0.2, 4, 6, 0.6); this.light(P, B, 40, 14, 0.5); this.wave(P, 0.5); break;
       case 'tell': place(P, e.th, e.d, 1.9); this.light(P, c1.set('#ffffff'), 18, 9, 0.3); break;
       case 'lvlost': this.hurt = Math.max(this.hurt, 0.25); break;
-      case 'hit': place(P, e.e.th, e.e.d - 1, HEIGHT[e.e.type]); this.sparks.burst(P, c1.set('#fff'), 6, 12, 0.11, 3, 16, 0.3); break;
+      case 'hit': place(P, e.e.th, e.e.d - 1, HEIGHT[e.e.type]); this.sparks.burst(P, c1.set('#fff'), e.e.d < 35 ? 3 : 6, 12, e.e.d < 35 ? 0.07 : 0.11, 3, e.e.d < 35 ? 2 : 16, 0.3); break;
       case 'clang': place(P, e.th, e.d - 0.5, 1.6); this.sparks.burst(P, B, 5, 10, 0.1, 3, 12, 0.25); break;
       case 'ring': { place(P, e.th, 0, 1.9); this.sparks.burst(P, this.colR, 60, 24, 0.17, 3, 4, 0.9); this.light(P, this.colR, 40, 18, 0.6); shared.uFlash.value = 1.6; this.wave(P, 0.7); this.ringFx.push(e.th); break; }
       case 'shield': case 'death': { const p = e.p; place(P, p.th, 0, HOVER); const big = e.type === 'death'; this.sparks.burst(P, big ? c1.set('#ffb060') : this.colA, big ? 170 : 70, big ? 30 : 22, big ? 0.26 : 0.17, 4, 0, big ? 1.5 : 0.8); if (big) { this.sparks.burst(P, c1.set('#ffffff'), 50, 14, 0.6, 3, 0, 0.35); this.sparks.burst(P, this.colA, 60, 40, 0.13, 4, 0, 1.2); } this.light(P, c1.set(big ? '#ff9a4a' : '#ffffff'), 60, 24, 0.8); this.shake(big ? 1 : 0.6); this.hurt = big ? 1 : 0.7; this.wave(P, 1.3); this.ships[p.id].userData.sh.material.uniforms.uK.value = 3; break; }
@@ -169,7 +171,7 @@ export class View {
     }
   }
 
-  shatter(pos, n, s) { for (let i = 0; i < n; i++) { const r = () => Math.random() - 0.5; this.bits.push({ x: pos.x + r() * 1.5 * s, y: pos.y + r() * 1.5 * s, z: pos.z + r() * 2 * s, vx: r() * 26, vy: r() * 26, vz: 6 + Math.random() * 34, q: new THREE.Quaternion().setFromEuler(eu.set(r() * 6, r() * 6, r() * 6)), ax: new THREE.Vector3(r(), r(), r()).normalize(), w: 5 + Math.random() * 14, s: s * (0.45 + Math.random() * 0.75), t: 0, life: 0.7 + Math.random() * 0.7 }); } if (this.bits.length > 138) this.bits.splice(0, this.bits.length - 138); }
+  shatter(pos, n, s, push = 1) { for (let i = 0; i < n; i++) { const r = () => Math.random() - 0.5; this.bits.push({ x: pos.x + r() * 1.5 * s, y: pos.y + r() * 1.5 * s, z: pos.z + r() * 2 * s, vx: r() * 26, vy: r() * 26, vz: (6 + Math.random() * 34) * push, q: new THREE.Quaternion().setFromEuler(eu.set(r() * 6, r() * 6, r() * 6)), ax: new THREE.Vector3(r(), r(), r()).normalize(), w: 5 + Math.random() * 14, s: s * (0.45 + Math.random() * 0.75), t: 0, life: 0.7 + Math.random() * 0.7 }); } if (this.bits.length > 138) this.bits.splice(0, this.bits.length - 138); }
   put(mesh, i, th, d, h, rot, s, col) {
     place(v, th, d, h); mesh.setMatrixAt(i, m4.compose(v, q1, typeof s === 'number' ? sc.setScalar(s) : s)); if (col) mesh.setColorAt(i, col);
   }
@@ -220,6 +222,7 @@ export class View {
       const P = this.pool[kind], i = P.n; if (i >= P.hull.instanceMatrix.count) return; P.n++;
       const tr = rollAt(th, d); let r = this.ents.get(id); if (!r) { r = { roll: tr }; this.ents.set(id, r); } r.roll += wrap(tr - r.roll) * (1 - Math.exp(-16 * dt)); r.seen = t;
       q1.setFromAxisAngle(Z, r.roll).multiply(q2.setFromEuler(local)); place(v, th, d, h); m4.compose(v, q1, sc.setScalar(scale));
+      hit *= 0.3 + 0.7 * smooth(14, 75, d); // the white hit flash is softer up close too
       P.hull.setMatrixAt(i, m4); P.glow.setMatrixAt(i, m4); P.hull.setColorAt(i, c1.setScalar(1 + hit * 7)); const far = 1 + smooth(60, 190, d) * 0.8; P.glow.setColorAt(i, c1.copy(this.colE).lerp(white, elite ? 0.75 : 0).multiplyScalar((3 + hit * 4) * far));
     };
     let nsh = 0;

@@ -24,30 +24,5 @@ export const THEMES = [
   { name: '/dev/null',           sides: 24, round: 1,    bend: 0.6, twist: 0.016, fog: '#000003', base: '#020208', accent: '#ff9b4a', second: '#6a8bff', enemy: '#ffffff', ring: '#7dffea', far: '#ffb26b', air: 'streak',  prop: 'none',    fogD: 0.0080, boss: 'core', music: { bpm: 152, root: 36, mode: 'phrygian', kit: 3 } },
 ];
 
-// What each name means, shown on the title screen.
-const ABOUT = [
-  'The first program everyone writes. Start here.',
-  'Heat raises current, current raises heat, and the transistor cooks itself.',
-  'Copper traces carry every signal. Follow them.',
-  'Power on from nothing, with no warm memory to lean on.',
-  'A trap dressed up as an easy target.',
-  'Charge pushed along by an electric field.',
-  'A power network that senses its own load and reroutes it.',
-  'Old, rusty and undocumented. Nobody dares touch it.',
-  'Everything is in plain sight, if you hold the key.',
-  'When demand outgrows your servers, it spills into the cloud.',
-  'A sliver of quartz that keeps every clock in time.',
-  'Group the ones, simplify the logic.',
-  'Same meaning, sweeter to write.',
-  'Run anything you like. Nothing gets out.',
-  'Two threads, one resource. The order decides who wins.',
-  'Many decision trees, one vote.',
-  'No two neighbours may share a colour.',
-  'Push an insulator hard enough and it conducts.',
-  'One call too deep.',
-  'Whatever you send here is gone for good.',
-];
-THEMES.forEach((t, i) => { t.about = ABOUT[i]; });
-
 export const RINGS_PER_SECTOR = 5;
 export const themeFor = (sector) => THEMES[(sector - 1) % THEMES.length];
